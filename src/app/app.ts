@@ -317,35 +317,46 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     showSettings();
   };
   const motionButton = el("button", { type: "button", className: "round" });
-  const setMotion = (isMoving: boolean): void => {
-    view.setMotion(isMoving);
+  let isMoving = true;
+  const setMotion = (next: boolean): void => {
+    isMoving = next;
     buses.setPaused(!isMoving);
+    showSettings();
     motionButton.replaceChildren(icon(isMoving ? "pause" : "play"));
     motionButton.title = motionButton.ariaLabel = isMoving ? "עצירת התנועה" : "הפעלת התנועה";
     motionButton.onclick = () => setMotion(!isMoving);
   };
   // Every switch of the settings. The map builds what is on, and nothing else.
   const parts = createParts();
-  const fit = (): Promise<void> => { const done = world.setExtras({ ...extras }); view.refresh(); return done; };
-  for (const [id] of PARTS) parts.add({
-    id, needs: id === "riders" ? ["people", "traffic"] : [],
-    build: () => {
-      // Whatever waits for its turn comes along, so that the cars and people are built once and not three times.
-      for (const [other] of PARTS) if (other === id || parts.state(other) === "loading") extras[other] = true;
-      if (id === "buses") busLayer.setOn(true);
-      return fit();
-    },
-    show: () => { if (extras[id]) return; extras[id] = true; if (id === "buses") busLayer.setOn(true); fit().catch(console.error); },
-    hide: () => { extras[id] = false; if (id === "buses") busLayer.setOn(false); fit().catch(console.error); },
-  });
   const stateOf = (id: PartId): State => parts.state(id), isOnish = (id: PartId): boolean => stateOf(id) === "on" || stateOf(id) === "loading";
-  const settings = createSettingsMenu({ onPart: (id, isOn) => { void parts.set(id, isOn); }, onAll: (isOn) => { void parts.setAll(isOn); }, onHour: setHour });
+  let fitted: Promise<ReadonlySet<PartId>> = Promise.resolve(new Set<PartId>());
+  /** Brings the map to what the switches say, all of them at once. Runs on every change, so nothing stays behind and nothing is built twice. */
+  const fit = (): Promise<ReadonlySet<PartId>> => {
+    const changed = PARTS.filter(([id]) => extras[id] !== isOnish(id));
+    if (changed.length === 0) return fitted;
+    for (const [id] of changed) extras[id] = isOnish(id);
+    if (changed.some(([id]) => id === "buses")) busLayer.setOn(extras.buses);
+    fitted = world.setExtras({ ...extras });
+    view.refresh();
+    return fitted;
+  };
+  for (const [id] of PARTS) parts.add({
+    id, needs: id === "riders" ? ["people", "traffic"] : [], isThrownAway: true,
+    build: async () => { if ((await fit()).has(id)) throw new Error(`Could not build ${id}`); },
+    // `fit` puts it on the map and takes it away.
+    show: () => undefined, hide: () => undefined,
+  });
+  // All at the same moment, so that the cars and people are built once.
+  const switchAll = (ids: Iterable<PartId>, isOn: boolean): void => { for (const id of ids) void parts.set(id, isOn); };
+  const settings = createSettingsMenu({ onPart: (id, isOn) => { void parts.set(id, isOn); }, onAll: (isOn) => switchAll(PARTS.map(([id]) => id), isOn), onHour: setHour });
   const showSettings = (): void => {
     settings.show(stateOf, hour);
-    // There is only something to stop while something goes.
-    motionButton.hidden = !(["people", "traffic", "buses"] as const).some(isOnish);
+    // There is only something to stop while something goes, and trees sway too.
+    const isAny = PARTS.some(([id]) => isOnish(id));
+    motionButton.hidden = !isAny;
+    view.setMotion(isMoving && isAny);
   };
-  parts.watch(() => { showSettings(); rememberParts(new Set(PARTS.flatMap(([id]) => (isOnish(id) ? [id] : [])))); });
+  parts.watch(() => { void fit(); showSettings(); rememberParts(new Set(PARTS.flatMap(([id]) => (isOnish(id) ? [id] : [])))); });
   setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   need("tools").append(settings.gear, el("button", { type: "button", className: "round", ariaLabel: "מבט מהרחוב", title: "מבט מהרחוב", onclick: () => (tour.leave(), view.isWalking() ? view.leaveStreet() : view.toStreet(streetView(city, isTaken, view.focus()))) }, icon("walk")), el("button", { type: "button", className: "round", ariaLabel: "כל המפה", title: "כל המפה", onclick: view.overview }, icon("overview")), motionButton);
   document.body.append(settings.menu);
@@ -365,7 +376,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   setHour("day");
   setMode("info");
   view.overview();
-  for (const id of readChoices()) void parts.set(id, true);
+  switchAll(readChoices(), true);
 
   return (area) => {
     world.addArea(area);

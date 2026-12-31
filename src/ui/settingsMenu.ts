@@ -56,7 +56,12 @@ export function createSettingsMenu({ onPart, onAll, onHour }: Tools): SettingsMe
     closing = window.setTimeout(() => { menu.hidden = true; }, CLOSE_MS);
   };
   gear.onclick = () => (menu.classList.contains("open") ? close() : open());
-  addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+  // First in line, and alone: the same key also ends the walk and the tour.
+  addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !menu.classList.contains("open")) return;
+    event.stopImmediatePropagation();
+    close();
+  }, true);
   // On the way down, because the map keeps the click for itself.
   document.addEventListener("pointerdown", ({ target }) => { if (target instanceof Node && !menu.contains(target) && !gear.contains(target)) close(); });
 

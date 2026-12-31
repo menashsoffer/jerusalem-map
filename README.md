@@ -10,6 +10,7 @@
 - [כללים למי שעובד כאן, אדם או סוכן](AGENTS.md)
 - [המפה לפי אזורים](docs/areas.md), [אתרים מוכרים](docs/landmarks.md), [רחוב חי](docs/living-street.md)
 - [כללי הכביש](docs/road-rules.md), [הרכבים](docs/vehicles.md), [העצים](docs/trees.md), [הרכבת הקלה](docs/tram.md), [אנשים בתחנות](docs/riders.md)
+- [הגדרות](docs/settings.md): מה דולק במפה ומה לא
 - [אוטובוסים בזמן אמת](docs/live-buses.md): המקור החי היחיד
 
 ## שני ענפים

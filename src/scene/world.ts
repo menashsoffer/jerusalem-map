@@ -7,7 +7,7 @@ import { joinPlans, type LandmarkHit, type LandmarkPlan } from "../landmarks/lan
 import { createStones } from "../landmarks/stones";
 import type { Guests } from "../life/guests";
 import type { Rgb } from "./buildings";
-import { createDistrict, STAGES, type District, type Extras, type Kit } from "./district";
+import { createDistrict, STAGES, type District, type ExtraId, type Extras, type Kit } from "./district";
 import { createLight, type Hour } from "./light";
 import { createFacadeSet } from "./stoneFacade";
 import { createSurroundings, type Extent } from "./surroundings";
@@ -38,7 +38,7 @@ export interface World {
   /** Another part of the city. It is built bit by bit while frames are drawn, as soon as the eye is near enough. */
   addArea(city: City): void;
   /** Switches things on and off. What is off is not built. Done when all that is near has it; fails when something could not be built. */
-  setExtras(extras: Extras): Promise<void>;
+  setExtras(extras: Extras): Promise<ReadonlySet<ExtraId>>;
   /** Something is still being built, so more frames are needed. */
   isBuilding(): boolean;
 }
@@ -87,10 +87,10 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
   const districts: District[] = [];
   const plan = joinPlans([]);
   let colours: ((index: number) => Rgb) | null = null, isShown = true, night = 0;
-  let work: { district: District; steps: Generator<void, void>; /** Set while it is about what is switched on. */ wanted: Extras | null } | null = null;
-  const waiting: { done(): void; fail(error: unknown): void }[] = [];
+  let work: { district: District; steps: Generator<void, readonly ExtraId[] | void>; isRising: boolean } | null = null;
+  const waiting: ((missing: ReadonlySet<ExtraId>) => void)[] = [];
   /** What an area could not be fitted with. It is tried again once somebody changes a switch. */
-  const unfit = new WeakMap<District, Extras>(), fits = (district: District): boolean => district.isFitting(extras) || unfit.get(district) === extras;
+  const unfit = new WeakMap<District, { extras: Extras; missing: readonly ExtraId[] }>(), fits = (district: District): boolean => district.isFitting(extras) || unfit.get(district)?.extras === extras;
 
   const add = (own: City, isFirst: boolean): District => {
     const last = districts[districts.length - 1], first = last ? last.first + last.city.buildings.length : 0;
@@ -133,20 +133,25 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
       if (!work) {
         const rising = districts.find((one) => STAGES.indexOf(one.stage) < wish(one)), district = rising ?? districts.find((one) => !fits(one));
         if (!district) {
-          for (const { done } of waiting.splice(0)) done();
+          if (waiting.length > 0) {
+            const missing = new Set(districts.flatMap((one) => { const own = unfit.get(one); return own?.extras === extras ? own.missing : []; }));
+            for (const done of waiting.splice(0)) done(missing);
+          }
           return;
         }
-        work = { district, steps: rising ? district.rise() : district.fit(extras), wanted: rising ? null : extras };
+        work = { district, steps: rising ? district.rise() : district.fit(() => extras), isRising: rising !== undefined };
       }
-      const { district, steps, wanted } = work;
+      const { district, steps, isRising } = work;
       try {
-        if (steps.next().done) { settle(district); work = null; }
+        const { done, value } = steps.next();
+        if (!done) continue;
+        settle(district);
+        work = null;
+        if (value && value.length > 0) unfit.set(district, { extras, missing: value });
       } catch (error) {
         console.error(error);
-        if (wanted) {
-          unfit.set(district, wanted);
-          for (const { fail } of waiting.splice(0)) fail(error);
-        } else stuck.add(district);
+        // What is switched on takes care of its own errors, so this is about the area itself.
+        if (isRising) stuck.add(district); else unfit.set(district, { extras, missing: [] });
         work = null;
       }
     } while (performance.now() < until);
@@ -191,9 +196,8 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
     relight: () => { seenDistance = 0; },
     addArea: (own) => { add(own, false); },
     setExtras: (next) => {
-      // A district that is being fitted goes on to the end with what it was asked for, and is then fitted again.
       extras = { ...next };
-      return new Promise((done, fail) => { waiting.push({ done, fail }); });
+      return new Promise((done) => { waiting.push(done); });
     },
     isBuilding: () => work !== null || isWarming || waiting.length > 0 || districts.some((district) => STAGES.indexOf(district.stage) !== wish(district) || !fits(district)),
     tick: (seconds, target) => {

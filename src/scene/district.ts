@@ -40,6 +40,8 @@ export interface Kit {
 
 /** What people switch on and off, on top of ground, houses, landmarks and paved streets. `street`: trees, lamps, benches, awnings and what stands on roofs. */
 export interface Extras extends Moving { street: boolean; /** The real buses. */ buses: boolean }
+export type ExtraId = keyof Extras;
+const IN_MOTION = ["people", "traffic", "riders", "buses"] as const satisfies readonly ExtraId[];
 
 /** `away`: only its data is here. `standing`: ground, buildings and landmarks. `near`: also streets, and whatever is switched on. */
 export const STAGES = ["away", "standing", "near"] as const;
@@ -62,8 +64,8 @@ export interface District {
   isFitting(extras: Extras): boolean;
   /** Takes away at once what is switched off. True when something went. */
   trim(extras: Extras): boolean;
-  /** Builds what is switched on and missing, in pieces like `rise`. */
-  fit(extras: Extras): Generator<void, void>;
+  /** Builds what is switched on and missing, in pieces like `rise`. It asks again before every piece, so a switch that changes meanwhile counts. Gives back what could not be built. */
+  fit(extras: () => Extras): Generator<void, readonly ExtraId[]>;
   setNight(amount: number): void;
   /** Chooses what is drawn of the small things. */
   look(eye: Vector3, looking: Vector3, reachShare: number): void;
@@ -102,7 +104,7 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
   let streets: readonly { mesh: Object3D; x: number; z: number; radius: number }[] = [];
   let scatters: readonly Scatter[] = [], wallThings: readonly Scatter[] = [], hasWallThings = true;
   /** What the cars and people that are there now were built for, and the light around the lamps. */
-  let lifeFor = "", halos: ReturnType<typeof lampHalos> | null = null, night = 0;
+  let lifeFor = "", moving: Extras | null = null, halos: ReturnType<typeof lampHalos> | null = null, night = 0;
   /** Colours of the layer that is on, for buildings that come later. */
   let domes: Object3D | null = null;
   let colours: ((index: number) => Rgb) | null = null;
@@ -212,15 +214,31 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
     if (isLifeOver) dropLife();
     return isStreetOver || isLifeOver;
   };
-  function* fit(extras: Extras): Generator<void, void> {
-    if (extras.street && !halos) { yield* furnish(); yield; }
-    const key = lifeKey(extras);
-    if (key === lifeFor) return;
-    const next = createLife({ ...city, lines: plan.lines }, roofFinder(), objects, vehicleGlass, quality, guests, { people: key[0] === "1", traffic: key[1] === "1", riders: key[2] === "1" });
-    dropLife();
-    [life, lifeFor] = [next, key];
-    high.add(next.group);
-    setNight(night);
+  function* fit(extras: () => Extras): Generator<void, readonly ExtraId[]> {
+    const missing: ExtraId[] = [];
+    if (extras().street && !halos) {
+      try {
+        for (const _ of furnish()) { yield; if (!extras().street) break; }
+      } catch (error) {
+        console.error(error);
+        missing.push("street");
+      }
+      yield;
+    }
+    const now = { ...extras() }, key = lifeKey(now);
+    if (key === lifeFor) return missing;
+    try {
+      const next = createLife({ ...city, lines: plan.lines }, roofFinder(), objects, vehicleGlass, quality, guests, { people: key[0] === "1", traffic: key[1] === "1", riders: key[2] === "1" });
+      dropLife();
+      [life, lifeFor, moving] = [next, key, now];
+      high.add(next.group);
+      setNight(night);
+    } catch (error) {
+      // Whatever was moving before goes on.
+      console.error(error);
+      missing.push(...IN_MOTION.filter((id) => now[id] && !(life && moving?.[id])));
+    }
+    return missing;
   }
   const setNight = (amount: number): void => {
     night = amount;

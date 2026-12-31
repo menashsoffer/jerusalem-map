@@ -1,8 +1,16 @@
-import { InstancedMesh, Mesh, Raycaster, Vector3, type Object3D, type WebGLRenderer } from "three";
+import { InstancedMesh, Matrix4, Mesh, Raycaster, Vector3, type Object3D, type WebGLRenderer } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { AREAS, LOWEST_M, unionOf } from "../data/areas";
 import { parseCity } from "../data/cityData";
+import type * as Life from "../life/life";
 import { createWorld, type World } from "./world";
+
+/** Set, the cars and people of the next area cannot be built. */
+let isLifeBroken = false;
+vi.mock("../life/life", async (load) => {
+  const real = await load<typeof Life>();
+  return { ...real, createLife: (...all: Parameters<typeof Life.createLife>) => { if (isLifeBroken) throw new Error("No life"); return real.createLife(...all); } };
+});
 
 /** A canvas that takes every stroke and shows nothing. */
 const fakeCanvas = (): unknown => {
@@ -66,6 +74,69 @@ describe("the opening", () => {
     expect(pictures).toBeLessThan(200);
     expect(meshes(own).length).toBeGreaterThan(before + 20);
     expect(meshes(own).filter((mesh) => mesh instanceof InstancedMesh && mesh.parent?.visible).length).toBeGreaterThan(10);
+  });
+});
+
+describe("what is switched on", () => {
+  const OFF = { street: false, people: false, traffic: false, riders: false, buses: false };
+  let own: World;
+  const settle = (): void => { for (let i = 0; i < 300 && own.isBuilding(); i++) own.tick(0, IN_CENTRE); expect(own.isBuilding()).toBe(false); };
+  /** Things that are drawn many times: trees, lamps, cars, people. */
+  const things = (): InstancedMesh[] => meshes(own.scene).filter((mesh) => mesh instanceof InstancedMesh);
+  beforeAll(() => {
+    vi.stubGlobal("document", { createElement: fakeCanvas });
+    own = createWorld(center, renderer, "low", undefined, undefined, OFF);
+    own.camera.position.copy(IN_CENTRE).add(new Vector3(0, 60, 40));
+    settle();
+  }, 60_000);
+
+  it("builds only that, and takes it away again", async () => {
+    const bare = things().length;
+    const street = own.setExtras({ ...OFF, street: true });
+    settle();
+    expect(await street).toEqual(new Set());
+    const withStreet = things().length;
+    expect(withStreet).toBeGreaterThan(bare + 5);
+    const all = own.setExtras({ street: true, people: true, traffic: true, riders: true, buses: false });
+    settle();
+    expect((await all).size).toBe(0);
+    expect(things().length).toBeGreaterThan(withStreet + 5);
+    void own.setExtras(OFF);
+    settle();
+    expect(things()).toHaveLength(bare);
+  });
+
+  it("goes by the last wish when a switch changes in the middle", async () => {
+    const bare = things().length, first = own.setExtras({ ...OFF, street: true, people: true });
+    own.tick(0, IN_CENTRE);
+    const last = own.setExtras(OFF);
+    settle();
+    expect([(await first).size, (await last).size]).toEqual([0, 0]);
+    expect(things()).toHaveLength(bare);
+  });
+
+  it("says what could not be built, keeps the rest, and tries again", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    isLifeBroken = true;
+    const wish = own.setExtras({ ...OFF, street: true, people: true });
+    settle();
+    isLifeBroken = false;
+    expect([...await wish]).toEqual(["people"]);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+    const withStreet = things().length, again = own.setExtras({ ...OFF, street: true, people: true });
+    settle();
+    expect((await again).size).toBe(0);
+    expect(things().length).toBeGreaterThan(withStreet);
+  });
+
+  it("puts no empty tram at the origin of the map", async () => {
+    const people = own.setExtras({ ...OFF, people: true });
+    settle();
+    await people;
+    own.tick(0.1, IN_CENTRE);
+    const matrix = new Matrix4(), stray = things().filter((mesh) => mesh.visible && Array.from({ length: mesh.count }, (_, i) => { mesh.getMatrixAt(i, matrix); return matrix.elements; }).some((m) => m[12] === 0 && m[13] === 0 && m[14] === 0));
+    expect(stray).toEqual([]);
   });
 });
 

@@ -130,7 +130,10 @@ export function createLife(city: City, roofAt: (x: number, z: number) => number 
   group.add(cabins.group);
   const rolling = Object.entries(tramModels(quality)).map(([kind, geometry]) => {
     const cars = trams.cars.filter((car) => (kind === "pantograph" ? car.hasPantograph : car.kind === kind));
-    return { cars, mesh: add(geometry, Math.max(1, cars.length)) };
+    const mesh = add(geometry, Math.max(1, cars.length));
+    // An empty place would stand at the origin of the map.
+    mesh.count = cars.length;
+    return { cars, mesh };
   });
   const shades = softSpot((context, size) => {
     const fade = context.createRadialGradient(size / 2, size / 2, size * 0.1, size / 2, size / 2, size / 2);
