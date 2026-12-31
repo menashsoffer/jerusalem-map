@@ -13,6 +13,12 @@ Heights of the ground (in data/base.json)
   ETOPO1: Amante and Eakins, NOAA.
   https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 
+Public shelters (data/shelters.json)
+  Municipality of Jerusalem, open data portal, June 2025. Open Database License (ODbL) 1.0.
+  Turned into places on this map, with the columns that the map does not need left out.
+  The file is offered under the same licence. Not for use in an emergency.
+  https://jerusalem.datacity.org.il/dataset/public-shelters
+
 Bus positions and line names
   Israeli Ministry of Transport, through Open Bus Stride of the Public Knowledge Workshop (hasadna.org.il).
   No explicit licence for these data was found.

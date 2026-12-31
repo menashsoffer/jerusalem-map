@@ -18,7 +18,8 @@ import { buildingCard, buildingTitle, landmarkCard } from "../ui/buildingCard";
 import { el, icon, need, type IconName } from "../ui/dom";
 import { cleanedAgo, findingsPanel, heatPanel, introPanel, routePanel, servicesPanel, type FoundItem, type HeatKind, type ServiceLayers } from "../ui/panels";
 import { searchBox } from "../ui/search";
-import { fitDistance, looksAlong } from "../tour/fit";
+import { shelterSwitch } from "../ui/shelterCard";
+import { fitDistance, looksAlong, type Screen } from "../tour/fit";
 import { findStories, type Spot, type Step } from "../tour/stories";
 import { createTour } from "../tour/tour";
 import { createBusLayer } from "./busLayer";
@@ -26,6 +27,7 @@ import { createLabels, type Label } from "./labels";
 import { FLAGGED, HEAT_CELL_M, heatLayer, hideBelow, listFindings, QUIET } from "./layers";
 import { cityNames } from "./names";
 import { createOverlays } from "./overlays";
+import { createShelterLayer } from "./shelterLayer";
 import { planSurvey, suggestStops, surveyStart, type Survey } from "./survey";
 import { streetView } from "./streetView";
 import { createWalkPad } from "../ui/walkPad";
@@ -40,6 +42,8 @@ const STREET_TAP_M = 9;
 const DEFAULT_STOPS = 10;
 const WALK_NAMES_M = 110;
 const BUS_VIEW_M = 170;
+/** One press on a group of shelters brings the eye this much nearer, and on foot only shelters nearby show. */
+const GROUP_SHARE = 0.45, GROUP_NEAREST_M = 90, WALK_SHELTERS_M = 350;
 /** The panel of a phone is never higher than this. See styles.css. */
 const PANEL_SHARE = 0.42;
 /** The middle of a bus may lie this far behind the spot that a tap hits. */
@@ -82,7 +86,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   const select = (index: number | null, fly = false): void => {
     tour.leave();
     selected = index;
-    busLayer.close();
+    closeCards();
     overlays.select(index === null ? null : city.buildings[index], index !== null && plan.replaced.has(index));
     if (index !== null && fly) view.flyTo(city.buildings[index].centre.x, city.buildings[index].centre.z);
     showPanel();
@@ -103,7 +107,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   };
   const suggest = (count: number): void => {
     chosen.clear();
-    busLayer.close();
+    closeCards();
     suggestStops(city, found, count).forEach((index) => chosen.add(index));
     replan();
     selected = null;
@@ -164,7 +168,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
         filter: (next) => { rule = next; showLayer(); showPanel(); }, open: (index) => select(index, true), toRoute: () => suggest(DEFAULT_STOPS),
       });
       case "heat": return heatPanel(heat, heatMax, HEAT_CELL_M, hideBelow(heat), heatMissing, (kind) => { heat = kind; showLayer(); showPanel(); });
-      case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); });
+      case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); }, shelterSwitch(shelters.state, shelters.toggle));
       case "route": return routePanel(survey?.route ?? null, new Map([...chosen].map((index) => [String(index), { index, building: city.buildings[index] }])), {
         open: (index) => select(index, true), remove: toggleStop, suggest, copy: copyList,
       });
@@ -173,9 +177,9 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   const showPanel = (): void => {
     const step = tour.card();
     if (step) { panel.replaceChildren(step); panel.scrollTop = 0; return; }
-    const index = selected, bus = busLayer.card();
-    document.body.classList.toggle("has-card", index !== null || bus !== null);
-    if (bus) { panel.replaceChildren(bus); return; }
+    const index = selected, moving = busLayer.card(), card = moving ?? shelters.card();
+    document.body.classList.toggle("has-card", index !== null || card !== null);
+    if (card) { panel.replaceChildren(card); if (!moving) panel.scrollTop = 0; return; }
     const place = demo.places.find((candidate) => candidate.building === index);
     const landmark = index === null ? undefined : plan.replaced.get(index), holy = index === null ? undefined : plan.holyPlace.get(index);
     panel.replaceChildren(index === null ? modePanel() : holy ? landmarkCard(LANDMARKS[holy], () => select(null)) : buildingCard(city.buildings[index], demo.records[index], {
@@ -191,6 +195,10 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     showPanel();
   };
 
+  const screenNow = (): Screen => {
+    const width = stage.clientWidth, height = stage.clientHeight;
+    return { width, height, cardTop: height - modeBar.offsetHeight - (panel.offsetHeight || height * PANEL_SHARE) };
+  };
   /** One step of the tour, shown with the layers that people can also open themselves. */
   const showStep = ({ scene, look }: Step): void => {
     const show = (layers: ServiceLayers): void => { Object.assign(services, layers); setMode("services"); };
@@ -205,15 +213,14 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
       case "places": show({ cleaning: false, kindergarten: true, daycare: true }); break;
     }
     // On an upright screen the long side of what matters has to run into the picture, not across it.
-    const width = stage.clientWidth, height = stage.clientHeight;
-    const cardTop = height - modeBar.offsetHeight - (panel.offsetHeight || height * PANEL_SHARE);
-    view.flyTo(look.x, look.z, fitDistance(look, { width, height, cardTop }), scene.kind === "building", looksAlong({ width, height }) ? look.axis : undefined);
+    const screen = screenNow();
+    view.flyTo(look.x, look.z, fitDistance(look, screen), scene.kind === "building", looksAlong(screen) ? look.axis : undefined);
   };
   /** Remembers what the person had chosen, and gives back the way to restore it. */
   const keepChoices = (): (() => void) => {
     const kept = { rule, heat, services: { ...services }, chosen: [...chosen] };
     selected = null;
-    busLayer.close();
+    closeCards();
     return () => {
       ({ rule, heat } = kept);
       Object.assign(services, kept.services);
@@ -239,7 +246,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     const entry = demo.cleaning[best];
     if (!entry) return false;
     selected = null;
-    busLayer.close();
+    closeCards();
     overlays.select(null);
     showPanel();
     panel.prepend(el("p", { className: "street", role: "status" }, el("strong", {}, city.lines[best].name ?? "רחוב ללא שם"), `נוקה ${cleanedAgo(entry.hoursAgo)}, צוות ${entry.crew} (דמה)`));
@@ -248,9 +255,24 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   };
   const busLayer = createBusLayer(buses, {
     labels, isPhone, groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, wait: () => feed.wait(),
-    onChange: () => { tour.leave(); selected = null; overlays.select(null); showPanel(); },
+    onChange: () => { tour.leave(); selected = null; shelters.close(); overlays.select(null); showPanel(); },
     onPress: ({ x, z }) => { if (!view.isWalking()) view.flyTo(x, z, BUS_VIEW_M, true); },
   });
+  const eyeAway = (): number => { const { x, z } = view.focus(), { position } = world.camera; return Math.hypot(position.x - x, position.y - groundAt(city.terrain, x, z), position.z - z); };
+  const shelters = createShelterLayer(stage, {
+    load: async () => insidePage("shelters") ?? await fetchJson("./data/shelters.json", 20_000),
+    groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh,
+    onFew: (all) => {
+      if (view.isWalking()) return;
+      // A few lie far from the rest. Without them the others are near enough to tell apart, also on a phone.
+      const range = (values: number[]): [number, number] => { const sorted = values.sort((a, b) => a - b), out = Math.floor(sorted.length * 0.1); return [sorted[out], sorted[sorted.length - 1 - out]]; };
+      const [west, east] = range(all.map(({ x }) => x)), [north, south] = range(all.map(({ z }) => z)), axis = { x: 0, z: 1 };
+      view.flyTo((west + east) / 2, (north + south) / 2, fitDistance({ x: 0, z: 0, axis, length: (south - north) / 2, width: (east - west) / 2 }, screenNow()), false, axis);
+    },
+    onChange: () => { selected = null; busLayer.close(); overlays.select(null); showPanel(); },
+    onPress: ({ x, z }, isGroup) => { if (!view.isWalking()) view.flyTo(x, z, isGroup ? Math.max(GROUP_NEAREST_M, eyeAway() * GROUP_SHARE) : undefined); },
+  });
+  const closeCards = (): void => { busLayer.close(); shelters.close(); };
   view.onTap((raycaster) => {
     if (busLayer.tap(raycaster, () => Math.min(...([[world.solids(), BUS_BEHIND_M.stone], [[tapGround], BUS_BEHIND_M.ground]] as const).map(([things, more]) => (raycaster.intersectObjects([...things], true)[0]?.distance ?? Infinity) + more)))) return;
     const landmark = world.pickLandmark(raycaster);
@@ -265,11 +287,12 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   });
   view.onFrame(() => {
     busLayer.follow(view.isWalking());
+    shelters.place(world.camera, mode === "services" && !tour.isOpen(), view.isWalking() ? WALK_SHELTERS_M : Infinity);
     labels.place(world.camera, view.isWalking() ? WALK_NAMES_M : Infinity, !tour.isOpen());
   });
 
   for (const [key, [iconName, text]] of Object.entries(MODES) as [Mode, readonly [IconName, string]][]) {
-    const button = el("button", { type: "button", onclick: () => { tour.leave(); selected = null; busLayer.close(); overlays.select(null); setMode(key); } }, icon(iconName), el("span", {}, text));
+    const button = el("button", { type: "button", onclick: () => { tour.leave(); selected = null; closeCards(); overlays.select(null); setMode(key); } }, icon(iconName), el("span", {}, text));
     button.dataset.mode = key;
     modeBar.append(button);
   }

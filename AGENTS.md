@@ -40,14 +40,14 @@ Modules talk through the types at the top of `src/findings`, `src/heat`, `src/ro
 - The demo tour is in `src/tour`: `stories.ts` finds each story in the invented data, `tour.ts` keeps the state, `tourCard.ts` draws the panel, and `showStep` in `app.ts` turns a step into the ordinary layers. It never starts by itself, and any other press on the map ends it and restores what was chosen before.
 
 ## Rules
-- The public bus positions are the one real feed (2026-12-31). They are labelled live, late or recorded on screen, and no vehicle numbers are shown or stored.
+- Real data so far: the outlines and streets, the public bus positions, and the public shelters (`docs/shelters.md`, open data under ODbL). Every real layer says so on screen with `realLabel()`, its date and its source. A new one needs the owner's yes and a licence that allows it. The public bus positions are the one real feed (2026-12-31). They are labelled live, late or recorded on screen, and no vehicle numbers are shown or stored.
 - Everything else: synthetic data only. No real municipal records, resident data, credentials or phone numbers, in code, docs, issues or prompts.
 - Every synthetic value is labelled as demo, in the data (`isDemo: true`) and on screen.
 - Made-up values about a building stand under the line `INVENTED` in `buildingCard.ts`, so that a picture of the card alone cannot pass for a real record. Keep it first and unfolded.
 - The live page is built with `npm run build:public` from a stable version, and changes only after the owner says so.
 - A missing value is shown as missing, never as 0.
 - Every factual claim in `docs/` names its source. Unverified claims are marked `לא מאומת`.
-- Do not copy code or assets from other 3D maps, however similar. Do not pull layers from the municipal GIS or from archives of it without permission.
+- Do not copy code or assets from other 3D maps, however similar, unless they are under an open licence: then keep their notice at the top of the file and list them in `THIRD-PARTY.md`. Do not pull layers from the municipal GIS or from archives of it without permission.
 - Roads follow `docs/road-rules.md`. Change a rule there and in the code together, with its source page.
 - Nothing from Google Maps, Street View or Google Earth: their terms forbid it. Outside work goes into `THIRD-PARTY.md` with its licence.
 - A contradiction is a question for a person to check. Nothing in this system acts on one by itself.
