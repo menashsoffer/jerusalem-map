@@ -108,6 +108,7 @@ const OUTLINES = {
     // A tower beside Zion Gate, two on the northern wall, and a foundation at the south east corner of the Temple Mount.
     "b09a0619-0e83-4a53-bb44-29c2e2787417", "f8cbd389-9ab5-4785-8eef-59b3853d8da2", "17c499a6-f94b-4a04-82b5-f3baeeaa2b8f", "eb39ac18-1e7f-4076-ad01-d43ec364422b"],
   ethiopian: [CENTRE.ethiopian.id],
+  notreDame: [CENTRE.notreDame.id],
   // Dug-out walls of the pools and of the churches above them.
   bethesda: ["ae32ed25-0278-4286-a601-1c7f5d58683a", "d6488c9f-2c1c-4b82-9532-432fa427f2df", "6923c189-3ce1-44ef-b873-9b0fa30c8c38", "ff192f83-d71e-4fb3-8630-fc1d186ac16b", "cfe16a10-13ab-44d9-9f9c-ed9fc16d0495", "d81f234e-94e6-4cc4-86e7-f787e33a25e3", "752af5f7-a365-48c1-b5e8-06ef039a7610", "dcb69786-40a5-4f2b-b236-e9bc1aeb6407", "fe14aecb-325c-4b93-ae6d-bbe6a96283e0"],
 } as const satisfies Partial<Record<LandmarkName, readonly string[]>>;

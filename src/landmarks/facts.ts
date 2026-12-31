@@ -11,10 +11,10 @@ export interface LandmarkFacts {
   estimated: string;
 }
 
-const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א", PARISH = "אתר הקהילה";
+const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א", PARISH = "אתר הקהילה", CENTER_SITE = "אתר נוטרדאם";
 
 /** Holy places show public facts only. Invented debts and complaints have no place beside them, not even as a demonstration. */
-export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda", "ethiopian"]);
+export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda", "ethiopian", "notreDame"]);
 
 /** Sources with addresses are in docs/landmarks.md. */
 export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
@@ -168,6 +168,16 @@ export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
       { label: "בפנים", value: "שלוש טבעות זו בתוך זו", source: WIKI },
     ],
     estimated: "קו המתאר העגול ממופה. חלוקת הגובה, החלונות והצלב הם הערכה לפי תצלומים. כיוון הדלתות ומספרן, מספר הגמלונים וצבע הגגות הנמוכים לא אומתו.",
+  },
+  notreDame: {
+    title: "מרכז נוטרדאם",
+    facts: [
+      { label: "אבן הפינה", value: "10 ביוני 1885", source: WIKI },
+      { label: "הפסל", value: "6 מ׳, הוצב ב־1904", source: CENTER_SITE },
+      { label: "במלחמת 1948", value: "האגף הדרומי נהרס ברובו", source: WIKI },
+      { label: "בעלים", value: "הכס הקדוש", source: WIKI },
+    ],
+    estimated: "קו המתאר ומקום המגדלים ממופים. הגבהים, החלונות והקפלה שבולטת מהחזית הם הערכה לפי תצלומים, ביחס לפסל. הצד האחורי והחזית לאורך הכביש לא אומתו.",
   },
   cityWall: {
     title: "חומות העיר העתיקה",

@@ -74,6 +74,10 @@ Reference only. Nothing of them is in the page.
 | [Ethiopian Church](https://commons.wikimedia.org/wiki/File:The_Ethiopian_Church.jpg) | RonAlmog | CC BY 2.0 |
 | [Ethiopian Church](https://commons.wikimedia.org/wiki/File:Ethiopian_Abyssinian_Church,_Jerusalem_2.jpg) | Deror avi | CC BY-SA 3.0 |
 | [The Abyssinian church, 1898](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_70293_the_abyssinian_church.jpg) | PikiWiki Israel | Public domain |
+| [Notre Dame Center, 2015](https://commons.wikimedia.org/wiki/File:Jerusalem_NotreDamCenter_9175.jpg) | Ludvig14 | CC BY-SA 4.0 |
+| [Notre Dame of Jerusalem Center](https://commons.wikimedia.org/wiki/File:Notre_Dame_of_Jerusalem_Center.jpg) | Anton 17 | CC BY-SA 3.0 |
+| [Notre Dame de France](https://commons.wikimedia.org/wiki/File:Jerusalem_Notre_Dame_de_France.jpg) | Djampa | CC BY-SA 4.0 |
+| [Jerusalem from the air, 2013](https://commons.wikimedia.org/wiki/File:WikiAir_IL-13-06_024_-_Jerusalem.JPG) | Neukoln | CC BY-SA 3.0 |
 
 ## EZ-Tree licence
 
