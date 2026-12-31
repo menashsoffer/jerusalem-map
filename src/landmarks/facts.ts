@@ -1,6 +1,7 @@
+import type { CentreName } from "../oldcity/cityCentre";
 import type { GateName } from "./oldCity";
 
-export type LandmarkName = "ymca" | "kingDavid" | "citadel" | "cityWall" | "market" | "holyTrinity" | "knesset" | "greatSynagogue" | "westernWall" | "templeMount" | "domeOfTheRock" | "alAqsa" | "holySepulchre" | "redeemer" | "hurva" | "bethesda" | GateName;
+export type LandmarkName = "ymca" | "kingDavid" | "citadel" | "cityWall" | "market" | "holyTrinity" | "knesset" | "greatSynagogue" | "westernWall" | "templeMount" | "domeOfTheRock" | "alAqsa" | "holySepulchre" | "redeemer" | "hurva" | "bethesda" | CentreName | GateName;
 export interface Fact { label: string; value: string; source: string }
 export interface LandmarkFacts {
   title: string;
@@ -13,7 +14,7 @@ export interface LandmarkFacts {
 const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א", PARISH = "אתר הקהילה";
 
 /** Holy places show public facts only. Invented debts and complaints have no place beside them, not even as a demonstration. */
-export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda"]);
+export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda", "ethiopian"]);
 
 /** Sources with addresses are in docs/landmarks.md. */
 export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
@@ -157,6 +158,16 @@ export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
       { label: "גובה המגדל", value: "48 מ׳", source: "BibleWalks" },
     ],
     estimated: "קו המתאר ומקום המגדל ממופים. צורת המגדל לפי תצלום. כל שאר הגבהים, החלונות והכיפה הם הערכה.",
+  },
+  ethiopian: {
+    title: "הכנסייה האתיופית",
+    facts: [
+      { label: "שם", value: "קידאנה מהרת", source: WIKI },
+      { label: "נחנכה", value: "1893", source: WIKI },
+      { label: "גובה", value: "כ־30 מ׳", source: WIKI },
+      { label: "בפנים", value: "שלוש טבעות זו בתוך זו", source: WIKI },
+    ],
+    estimated: "קו המתאר העגול ממופה. חלוקת הגובה, החלונות והצלב הם הערכה לפי תצלומים. כיוון הדלתות ומספרן, מספר הגמלונים וצבע הגגות הנמוכים לא אומתו.",
   },
   cityWall: {
     title: "חומות העיר העתיקה",

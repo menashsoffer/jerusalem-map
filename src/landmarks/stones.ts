@@ -146,10 +146,11 @@ export function createStones(quality: "high" | "low", tiles: MeshStandardMateria
   ceramic.repeat.set(1 / TILEWORK_M, 1 / TILEWORK_M);
   const ashlar = stone("ashlar"), house = ashlar.clone();
   house.emissive.set(0);
+  // Dressed stone has no picture, so this brings it to the lightness of the painted stones.
+  const trim = new MeshStandardMaterial({ color: "#d6d3cc", vertexColors: true, roughness: 0.85, emissive: FLOODLIGHT, emissiveIntensity: 0 });
   const materials: Record<Skin, MeshStandardMaterial> = {
     ashlar, house, rough: stone("rough"), rampart: stone("rampart"),
-    // Dressed stone has no picture, so this brings it to the lightness of the painted stones.
-    trim: new MeshStandardMaterial({ color: "#d6d3cc", vertexColors: true, roughness: 0.85, emissive: FLOODLIGHT, emissiveIntensity: 0 }),
+    trim, far: trim.clone(),
     metal: new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
     glass: new MeshStandardMaterial({ color: "#3d4c55", roughness: 0.16, metalness: 0.65 }),
     lit: new MeshStandardMaterial({ color: "#4a565c", roughness: 0.2, metalness: 0.5, emissive: WINDOW_LIGHT, emissiveIntensity: 0 }),
@@ -160,12 +161,14 @@ export function createStones(quality: "high" | "low", tiles: MeshStandardMateria
     // Gilded plates. A little of their own light keeps the gold warm where the sky behind the viewer is dark.
     gold: new MeshStandardMaterial({ color: "#d9a02b", vertexColors: true, metalness: 0.82, roughness: 0.34, emissive: new Color("#8a5a10"), emissiveIntensity: GOLD_GLOW }),
   };
+  // The pictures of the sawn stones warm the light that falls on them. From far away there is no picture, so the light itself is warmer.
+  materials.far.emissive.multiply(new Color(1.12, 0.9, 0.62));
   return {
     material: (skin) => materials[skin],
     all: Object.values(materials).filter((material) => material !== tiles),
     setNight: (amount) => {
       for (const kind of ["ashlar", "rough", "rampart"] as const) materials[kind].emissiveIntensity = amount * 0.15;
-      materials.trim.emissiveIntensity = amount * 0.09;
+      materials.trim.emissiveIntensity = materials.far.emissiveIntensity = amount * 0.09;
       materials.tilework.emissiveIntensity = amount * 0.2;
       materials.gold.emissiveIntensity = GOLD_GLOW + amount * 0.45;
       materials.lit.emissiveIntensity = amount * 1.25;

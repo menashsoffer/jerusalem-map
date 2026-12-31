@@ -70,6 +70,10 @@ Reference only. Nothing of them is in the page.
 | [Shops in El-Wad street, 2008](https://commons.wikimedia.org/wiki/File:Jerusalem_market.jpg) | Kriplozoik | Public domain |
 | [Hurva Synagogue, 2010](https://commons.wikimedia.org/wiki/File:Hahurva_Mertz_2010.jpg) | Ranbar | CC BY-SA 3.0 |
 | [Hurva Synagogue, 2018](https://commons.wikimedia.org/wiki/File:Hurva_Synagogue_01.jpg) | Immanuel Giel | CC BY-SA 4.0 |
+| [Ethiopian Church, 2013](https://commons.wikimedia.org/wiki/File:375_Jerusalem.jpg) | Dns1979 | CC BY-SA 4.0 |
+| [Ethiopian Church](https://commons.wikimedia.org/wiki/File:The_Ethiopian_Church.jpg) | RonAlmog | CC BY 2.0 |
+| [Ethiopian Church](https://commons.wikimedia.org/wiki/File:Ethiopian_Abyssinian_Church,_Jerusalem_2.jpg) | Deror avi | CC BY-SA 3.0 |
+| [The Abyssinian church, 1898](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_70293_the_abyssinian_church.jpg) | PikiWiki Israel | Public domain |
 
 ## EZ-Tree licence
 

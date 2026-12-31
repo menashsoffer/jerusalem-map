@@ -70,7 +70,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
   const surroundings = createSurroundings(extent, quality), facades = createFacadeSet(quality);
   facades.dress(surroundings);
   const stones = createStones(quality, facades.redTileRoof);
-  for (const material of stones.all) surroundings.apply(material);
+  for (const material of stones.all) surroundings.apply(material, { lamplit: material === stones.material("far") });
   const objects = new MeshStandardMaterial({ vertexColors: true });
   surroundings.apply(objects, { look: true });
   const vehicleGlass = new MeshStandardMaterial({ color: "#0f171b", roughness: 0.06, transparent: true, opacity: 0.46, depthWrite: false });

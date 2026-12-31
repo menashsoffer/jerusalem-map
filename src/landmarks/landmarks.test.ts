@@ -142,8 +142,8 @@ describe("the shapes", () => {
 
   it("stays small enough for a phone", () => {
     // All of them together. No picture holds more than two or three.
-    expect(trianglesOf(phone)).toBeLessThan(127_000);
-    expect(trianglesOf(layer)).toBeLessThan(215_000);
+    expect(trianglesOf(phone)).toBeLessThan(130_000);
+    expect(trianglesOf(layer)).toBeLessThan(221_000);
     expect(meshes(phone).length).toBeLessThan(85);
   });
 });
@@ -304,9 +304,9 @@ describe("walking and tapping", () => {
 
   it("colours only the buildings for a layer, and brings the stone back", () => {
     layer.paint(() => [1, 0, 0]);
-    expect(meshes().some(({ material }) => material === tint)).toBe(true);
+    expect(meshes().some(({ material }) => [material].flat().includes(tint))).toBe(true);
     layer.paint(null);
-    expect(meshes().every(({ material }) => material === plain)).toBe(true);
+    expect(meshes().every(({ material }) => [material].flat().every((one) => one === plain))).toBe(true);
   });
 });
 
@@ -411,6 +411,29 @@ describe("the four landmarks of the second round", () => {
     expect(seen()).toBe(all - 2);
     phone.follow({ x: -410, z: -200 });
     expect(seen()).toBe(all);
+  });
+
+  it("draws a landmark in fewer pieces from far away, and loses no triangle of it", () => {
+    const fresh = createLandmarks(city, plan, stones, () => tint, "low"), whole = meshes(fresh).filter(({ geometry }) => geometry.groups.length > 0), pieces = (): number => whole.reduce((sum, { geometry }) => sum + geometry.groups.length, 0);
+    const isWhole = (): boolean => whole.every(({ geometry, material }) => geometry.groups.reduce((sum, part) => sum + part.count, 0) === geometry.getIndex()?.count && geometry.groups.every(({ start, materialIndex }, i) => [material].flat()[materialIndex ?? -1] !== undefined && start === geometry.groups.slice(0, i).reduce((sum, part) => sum + part.count, 0)));
+    const [near, isNearWhole] = [pieces(), isWhole()];
+    fresh.follow({ x: 5000, z: 5000 });
+    expect(isNearWhole && isWhole()).toBe(true);
+    expect(pieces()).toBeLessThan(near - 15);
+    expect(pieces()).toBeLessThanOrEqual(whole.length * 3);
+    // A layer on the map must not paint the windows of a far landmark.
+    const glass = new MeshStandardMaterial(), colour = new MeshStandardMaterial(), away = createLandmarks(city, plan, { ...stones, material: (skin) => (skin === "glass" ? glass : plain) }, () => colour, "low");
+    const area = (): number => meshes(away).reduce((sum, { geometry, material }) => sum + geometry.groups.filter(({ materialIndex }) => [material].flat()[materialIndex ?? 0] === glass).reduce((all, { count }) => all + count, 0), 0), all = area();
+    away.follow({ x: 5000, z: 5000 });
+    expect(area()).toBe(0);
+    away.paint(() => [1, 0, 0]);
+    const kept = area();
+    away.follow({ x: 6000, z: 6000 });
+    expect([kept > 0, area() === kept, kept <= all]).toEqual([true, true, true]);
+    // Only the ones around the viewer go back to all their materials.
+    fresh.follow({ x: 430, z: 900 });
+    expect(pieces()).toBeGreaterThan(whole.length * 3 - 10);
+    expect(pieces()).toBeLessThan(near);
   });
 
   it("keeps the roof of the covered street off the tram and the road, and its posts out of everybody's way", () => {

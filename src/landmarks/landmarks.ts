@@ -9,6 +9,7 @@ import { FACTS_ONLY, type LandmarkName } from "./facts";
 import { buildGreatSynagogue, SYNAGOGUE_SOLID } from "./greatSynagogue";
 import { buildHolyTrinity, TRINITY_SOLID, TRINITY_TOP } from "./holyTrinity";
 import { buildHolySepulchre, SEPULCHRE_PLACE, SEPULCHRE_SOLID, SEPULCHRE_TOP } from "./holySepulchre";
+import { joinSkins, type JoinedMesh } from "./joined";
 import { buildKingDavid, KING_DAVID_SOLID } from "./kingDavid";
 import { buildKnesset, buildOffices, KNESSET_SOLID, KNESSET_TOP } from "./knesset";
 import { buildMarket, isMarketStone, planMarket, walkLines, type MarketPlan } from "./market";
@@ -20,6 +21,7 @@ import { buildMount, buildRuin, createMountFinder, planMount, type MountPlan } f
 import { buildBridge, buildWesternWall } from "./westernWall";
 import { isStall, planAlleys, throughAlleys, type Alley } from "../oldcity/alleys";
 import { createRoofFinder } from "../data/roofs";
+import { CENTRE, CENTRE_NAMES, drawCentre, type CentreName } from "../oldcity/cityCentre";
 import { drawShapes } from "../oldcity/draw";
 import { buildHurva, HURVA_PLACE, HURVA_SOLID, HURVA_TOP_M } from "../oldcity/hurva";
 import { buildRedeemer, REDEEMER_PLACE, REDEEMER_SOLID, REDEEMER_TOP_M } from "../oldcity/redeemer";
@@ -105,6 +107,7 @@ const OUTLINES = {
     "32355c28-d3cf-4cda-a47d-f1cf94da80c4", "2746a724-44e4-40e9-8d87-a5f4d15e61aa", "ef445fad-5e44-4df7-9d78-3770e17c54f3", "1ca914a8-a60a-4fe4-b3d2-fce463657f58", "67f1173a-3c61-45c7-8260-fb74ea9d9e15",
     // A tower beside Zion Gate, two on the northern wall, and a foundation at the south east corner of the Temple Mount.
     "b09a0619-0e83-4a53-bb44-29c2e2787417", "f8cbd389-9ab5-4785-8eef-59b3853d8da2", "17c499a6-f94b-4a04-82b5-f3baeeaa2b8f", "eb39ac18-1e7f-4076-ad01-d43ec364422b"],
+  ethiopian: [CENTRE.ethiopian.id],
   // Dug-out walls of the pools and of the churches above them.
   bethesda: ["ae32ed25-0278-4286-a601-1c7f5d58683a", "d6488c9f-2c1c-4b82-9532-432fa427f2df", "6923c189-3ce1-44ef-b873-9b0fa30c8c38", "ff192f83-d71e-4fb3-8630-fc1d186ac16b", "cfe16a10-13ab-44d9-9f9c-ed9fc16d0495", "d81f234e-94e6-4cc4-86e7-f787e33a25e3", "752af5f7-a365-48c1-b5e8-06ef039a7610", "dcb69786-40a5-4f2b-b236-e9bc1aeb6407", "fe14aecb-325c-4b93-ae6d-bbe6a96283e0"],
 } as const satisfies Partial<Record<LandmarkName, readonly string[]>>;
@@ -112,7 +115,7 @@ const OUTLINES = {
 /** Ordinary buildings that belong to a holy place: the prayer halls beside the Western Wall and an outline on the edge of its plaza. */
 const BESIDE: Readonly<Record<string, LandmarkName>> = { "8655f2eb-b15d-4319-bad1-0d7d950ddc58": "westernWall", "231716ef-f17d-40cb-a1eb-9b80bffb7e95": "westernWall" };
 
-const BUILDINGS = ["ymca", "kingDavid", "citadel", "market", "holyTrinity", "knesset", "greatSynagogue", "westernWall", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva"] as const;
+const BUILDINGS = ["ymca", "kingDavid", "citadel", "market", "holyTrinity", "knesset", "greatSynagogue", "westernWall", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", ...CENTRE_NAMES] as const;
 type BuildingName = (typeof BUILDINGS)[number];
 const isBuilding = (name: LandmarkName): name is BuildingName => (BUILDINGS as readonly LandmarkName[]).includes(name);
 
@@ -137,10 +140,13 @@ const SITES: Partial<Record<LandmarkName, { placing: Placing; solid: readonly Bl
   holySepulchre: { placing: SEPULCHRE_PLACE, solid: SEPULCHRE_SOLID, build: buildHolySepulchre },
   hurva: { placing: HURVA_PLACE, solid: HURVA_SOLID, build: (mason, _, isFine) => drawShapes(mason, buildHurva(isFine ? "high" : "low")) },
   redeemer: { placing: REDEEMER_PLACE, solid: REDEEMER_SOLID, build: (mason, _, isFine) => drawShapes(mason, buildRedeemer(isFine ? "high" : "low")) },
+  ...Object.fromEntries(CENTRE_NAMES.map((name) => [name, { placing: CENTRE[name].placing, solid: CENTRE[name].solid, build: drawCentre(name) }])),
 };
 const SITE_NAMES = Object.keys(SITES) as (LandmarkName & keyof typeof OUTLINES)[];
 /** Beyond this, the stalls and awnings of the market are smaller than a dot. */
 const STALLS_REACH_M = { high: 600, low: 450 };
+/** Beyond this, a landmark is drawn in plain stone, with one draw call for most of it. */
+const SKINS_REACH_M = { high: 700, low: 420 };
 const GATE_REACH_M = 15, SITE_REACH_M = 110;
 /** Ordinary walls darken the colour of a layer through their stone picture. The plain material here does it by number. */
 const STONE_SHADE = 0.68;
@@ -186,7 +192,7 @@ export function planLandmarks(city: City): LandmarkPlan {
   for (const index of mount ? housesOn(city, mount) : []) if (!replaced.has(index)) replaced.set(index, "templeMount");
   const holyPlace = new Map([...replaced].filter(([, name]) => FACTS_ONLY.has(name)));
   for (const [id, name] of Object.entries(BESIDE)) { const index = indexOf.get(id); if (index !== undefined) holyPlace.set(index, name); }
-  const heights: Record<BuildingName, number> = { ymca: YMCA_PLACE.y + TOWER_M, kingDavid: KING_DAVID_PLACE.y + 34, citadel: level(1015, 700) + 24, market: level(-415, -205) + 9, holyTrinity: TRINITY_PLACE.y + TRINITY_TOP, knesset: KNESSET_PLACE.y + KNESSET_TOP + 4, greatSynagogue: SYNAGOGUE_PLACE.y + 29, westernWall: (mount?.mount.level ?? 0) + 5, domeOfTheRock: ROCK_PLACE.y + ROCK_TOP, alAqsa: AQSA_PLACE.y + AQSA_TOP, holySepulchre: SEPULCHRE_PLACE.y + SEPULCHRE_TOP + 4, redeemer: REDEEMER_PLACE.y + REDEEMER_TOP_M, hurva: HURVA_PLACE.y + HURVA_TOP_M };
+  const heights: Record<BuildingName, number> = { ymca: YMCA_PLACE.y + TOWER_M, kingDavid: KING_DAVID_PLACE.y + 34, citadel: level(1015, 700) + 24, market: level(-415, -205) + 9, holyTrinity: TRINITY_PLACE.y + TRINITY_TOP, knesset: KNESSET_PLACE.y + KNESSET_TOP + 4, greatSynagogue: SYNAGOGUE_PLACE.y + 29, westernWall: (mount?.mount.level ?? 0) + 5, domeOfTheRock: ROCK_PLACE.y + ROCK_TOP, alAqsa: AQSA_PLACE.y + AQSA_TOP, holySepulchre: SEPULCHRE_PLACE.y + SEPULCHRE_TOP + 4, redeemer: REDEEMER_PLACE.y + REDEEMER_TOP_M, hurva: HURVA_PLACE.y + HURVA_TOP_M, ...(Object.fromEntries(CENTRE_NAMES.map((name) => [name, CENTRE[name].placing.y + CENTRE[name].top])) as Record<CentreName, number>) };
   const buildings = BUILDINGS.flatMap((name): Place[] => {
     const building = city.buildings[indexOf.get(OUTLINES[name][0]) ?? -1];
     if (!building) return [];
@@ -235,7 +241,7 @@ export function joinPlans(parts: readonly { plan: LandmarkPlan; first: number }[
 
 export function createLandmarks(city: City, plan: LandmarkPlan, stones: StoneSet, tinted: () => MeshStandardMaterial, quality: "high" | "low"): LandmarkLayer {
   const group = new Group(), isFine = quality === "high", steps = isFine ? 12 : 6;
-  const nameOf = new Map<Object3D, LandmarkName>(), skinOf = new Map<Mesh, Skin>();
+  const nameOf = new Map<Object3D, LandmarkName>(), skinOf = new Map<Mesh, Skin>(), joined = new Map<LandmarkName, JoinedMesh>();
   const add = (name: LandmarkName, mason: Mason, hasShadow = true): void => {
     for (const [skin, geometry] of mason.build()) {
       const mesh = new Mesh(geometry, stones.material(skin));
@@ -256,7 +262,12 @@ export function createLandmarks(city: City, plan: LandmarkPlan, stones: StoneSet
       const { x, z } = toCity(placing, along, out);
       return groundAt(city.terrain, x, z) - placing.y;
     }, isFine, steps, Array.from({ length: ring.length / 2 }, (_, i) => toPlan(placing, ring[i * 2], ring[i * 2 + 1])));
-    add(name, mason);
+    const whole = joinSkins(mason.build());
+    whole.dress(stones.material);
+    whole.mesh.castShadow = whole.mesh.receiveShadow = true;
+    group.add(whole.mesh);
+    nameOf.set(whole.mesh, name);
+    joined.set(name, whole);
   }
   if (has("knesset")) {
     const mason = new Mason(CITY_PLACE, steps, randomFrom("offices"));
@@ -314,14 +325,17 @@ export function createLandmarks(city: City, plan: LandmarkPlan, stones: StoneSet
   return {
     group,
     paint: (colourOf) => {
-      for (const [mesh, skin] of skinOf) {
-        const name = nameOf.get(mesh), tint = name && tints.get(name), index = name ? firstOf(name) : null;
+      const dressing = (name: LandmarkName | undefined): ((skin: Skin) => MeshStandardMaterial) => {
+        const tint = name && tints.get(name), index = name ? firstOf(name) : null;
         if (tint && index !== null && colourOf) tint.color.setRGB(...colourOf(index)).multiplyScalar(STONE_SHADE);
-        mesh.material = tint && colourOf && skin !== "glass" && skin !== "lit" && skin !== "sheet" ? tint : stones.material(skin);
-      }
+        return (skin) => (tint && colourOf && skin !== "glass" && skin !== "lit" && skin !== "sheet" ? tint : stones.material(skin));
+      };
+      for (const [mesh, skin] of skinOf) mesh.material = dressing(nameOf.get(mesh))(skin);
+      for (const [name, { dress }] of joined) dress(dressing(name), colourOf !== null && tints.has(name));
     },
     follow: ({ x, z }) => {
       for (const mesh of stalls) mesh.visible = Math.hypot(x - (mesh.geometry.boundingSphere?.center.x ?? x), z - (mesh.geometry.boundingSphere?.center.z ?? z)) < STALLS_REACH_M[quality];
+      for (const { mesh, setFar } of joined.values()) { const middle = mesh.geometry.boundingSphere?.center; setFar(middle !== undefined && Math.hypot(x - middle.x, z - middle.z) > SKINS_REACH_M[quality]); }
     },
     pick: (raycaster) => {
       const hit = raycaster.intersectObject(group, true)[0], name = hit && nameOf.get(hit.object);
