@@ -5,7 +5,9 @@ const wrap16 = (value: number): number => (value << 16) >> 16;
 const zigzag = (value: number): number => (value << 1) ^ (value >> 31);
 const unzigzag = (value: number): number => (value >>> 1) ^ -(value & 1);
 const u16 = (bytes: Uint8Array, at: number, value?: number): number => {
+  if (at + 1 >= bytes.length) throw new Error("Packed street data ends too soon");
   if (value === undefined) return bytes[at] | (bytes[at + 1] << 8);
+  if (value > 65535) throw new Error("A street block count exceeds 65535");
   bytes[at] = value & 255; bytes[at + 1] = (value >> 8) & 255; return 0;
 };
 const b64 = (bytes: Uint8Array): string => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
@@ -45,7 +47,8 @@ export const pack = (blocks: readonly Block[]): string => {
   let at = 2;
   for (const block of blocks) {
     u16(bytes, at, block.xz.length); u16(bytes, at + 2, block.index.length); at += 4;
-    xzValues.push(...deltas(block.xz, 2)); indexValues.push(...deltas(block.index, 1));
+    for (const value of deltas(block.xz, 2)) xzValues.push(value);
+    for (const value of deltas(block.index, 1)) indexValues.push(value);
   }
   plane(bytes, at, xzCount, xzValues, true); plane(bytes, at + xzCount * 2, indexCount, indexValues, true);
   return b64(bytes);
@@ -56,6 +59,7 @@ export const unpack = (text: string): Block[] => {
   const bytes = unb64(text), count = u16(bytes, 0), lens: number[][] = [], blocks: Block[] = [];
   let at = 2, xzCount = 0, indexCount = 0;
   for (let i = 0; i < count; i++) { lens.push([u16(bytes, at), u16(bytes, at + 2)]); xzCount += lens[i][0]; indexCount += lens[i][1]; at += 4; }
+  if (at + (xzCount + indexCount) * 2 > bytes.length) throw new Error("Packed street data ends too soon");
   const xzPlane = plane(bytes, at, xzCount, [], false), indexPlane = plane(bytes, at + xzCount * 2, indexCount, [], false);
   let xzAt = 0, indexAt = 0;
   for (const [xzLen, indexLen] of lens) {
