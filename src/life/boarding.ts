@@ -41,11 +41,11 @@ interface Car extends Cabin { at: { x: number; z: number; turn: number } }
 interface Bus extends Car { wasX: number; wasZ: number; stood: number; seen: number }
 
 /** Doors and passengers of the trams and buses. All of it is invented, also on a real bus: it only opens its doors, and is never moved or held. */
-export function createBoarding(trains: readonly Train[], buses: readonly (Vehicle | null)[], places: readonly Place[]): Boarding {
+export function createBoarding(trains: readonly Train[], buses: readonly (Vehicle | null)[], places: readonly Place[], hasRiders = true): Boarding {
   const random = randomFrom("passengers");
   const newCar = (shape: CabinShape, at: Car["at"], isBus: boolean): Car => {
     const share = FILLED.least + random() * FILLED.more;
-    return { isBus, shape, at, seats: shape.seats.map(({ isStanding }, i) => (isBus && i === 0) || random() < (isStanding ? share * 0.6 : share)), open: [0, 0], version: 0 };
+    return { isBus, shape, at, seats: shape.seats.map(({ isStanding }, i) => (isBus && i === 0) || (hasRiders && random() < (isStanding ? share * 0.6 : share))), open: [0, 0], version: 0 };
   };
   const carsOf = trains.map(({ cars }) => cars.map((car) => newCar(TRAM_CABINS[car.kind], car, false)));
   const known = new Map<string, Bus>(), cabins: Car[] = [], calls: Call[] = [];

@@ -2,12 +2,11 @@ import { Vector3, type Raycaster } from "three";
 import type { LiveBuses } from "../live/liveBuses";
 import type { ShownBus } from "../live/busTracks";
 import { busCard, busInfo, statusText, type BusMoment, type LiveCard } from "../ui/busCard";
-import { el, icon } from "../ui/dom";
+import { el } from "../ui/dom";
 import type { Label, Labels } from "./labels";
 
 export interface BusLayer {
-  /** Turns the buses on and off. */
-  button: HTMLElement;
+  setOn(isOn: boolean): void;
   /** Says whether the buses are live. */
   status: HTMLElement;
   /** What the panel shows for the chosen bus, or null. */
@@ -41,7 +40,6 @@ export function createBusLayer(live: LiveBuses, tools: Tools): BusLayer {
   const { labels, isPhone } = tools;
   let chosen: string | "info" | null = null, card: LiveCard | null = null, cardLine = "", signature = "", places: { bus: string; label: Label }[] = [];
   const statusLine = new Text(), status = el("button", { type: "button", id: "bus-status", onclick: () => open(chosen === "info" ? null : "info") }, el("i"), el("span", { role: "status" }, statusLine));
-  const button = el("button", { type: "button", className: "round", ariaLabel: "אוטובוסים בזמן אמת", title: "אוטובוסים בזמן אמת" }, icon("bus"));
 
   const moment = (): BusMoment => ({ state: live.state, count: live.shown.length, shownTime: live.shownTime, newest: live.newest, now: Date.now() });
   const find = (bus: string | null): ShownBus | null => live.shown.find((other) => other.bus === bus) ?? null;
@@ -69,14 +67,12 @@ export function createBusLayer(live: LiveBuses, tools: Tools): BusLayer {
   };
   const setOn = (isOn: boolean): void => {
     live.setOn(isOn);
-    button.setAttribute("aria-pressed", String(isOn));
     status.hidden = !isOn;
     if (!isOn && chosen !== null) open(null);
     if (isOn) ask();
     tick();
     tools.refresh();
   };
-  button.onclick = () => setOn(!live.isOn);
 
   let timer = 0, askedAt = -Infinity, isAsking = false;
   const ask = (): void => {
@@ -95,10 +91,10 @@ export function createBusLayer(live: LiveBuses, tools: Tools): BusLayer {
     tick();
     if (live.needsFrame()) tools.refresh();
   }, TICK_MS);
-  setOn(true);
+  setOn(false);
 
   return {
-    button, status,
+    status, setOn,
     close: () => { chosen = null; card = null; },
     card: () => {
       if (chosen === null) return null;

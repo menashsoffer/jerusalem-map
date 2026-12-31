@@ -40,6 +40,33 @@ button { border: 0; background: none; cursor: pointer; -webkit-tap-highlight-col
 #tools .round { width: 48px; height: 48px; background: var(--paper); box-shadow: var(--shadow); }
 
 #tools .round[aria-pressed="true"] { background: var(--blue); color: #fff; }
+/* The settings: Muse's drawing, beside the gear on a computer and from below on a phone. */
+.gear .icon { transition: transform 0.24s ease; }
+.gear[aria-expanded="true"] .icon { transform: rotate(60deg); }
+#settings { position: fixed; z-index: 4; inset-block-start: 14px; inset-inline-end: 72px; width: 320px; max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); overflow-y: auto; overscroll-behavior: contain; padding: 12px; background: var(--paper); border-radius: 20px; box-shadow: var(--shadow); opacity: 0; transform: translateX(-8px) scale(0.985); transform-origin: top left; transition: opacity 0.18s ease, transform 0.18s ease; }
+#settings[hidden] { display: none; }
+#settings.open { opacity: 1; transform: none; }
+#settings button:focus-visible { outline: 3px solid var(--blue); outline-offset: -1px; }
+#settings .all { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; margin-block-end: 8px; border-radius: 14px; background: #e3eefa; color: var(--blue); font-weight: 700; }
+#settings .row { display: flex; align-items: center; gap: 11px; width: 100%; height: 50px; padding-inline: 8px; border-radius: 14px; text-align: start; }
+#settings .row:hover { background: var(--stone); }
+#settings .picture { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--stone); transition: background 0.18s, color 0.18s; }
+#settings .picture .icon { width: 22px; height: 22px; }
+#settings .name { display: grid; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+#settings .name small { display: none; color: var(--blue); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+#settings .pill { flex: none; width: 52px; height: 32px; margin-inline-start: auto; padding: 4px; border-radius: 16px; background: #c4c6c5; transition: background 0.18s; }
+#settings .pill i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(30 25 15 / 0.35); transition: transform 0.2s; }
+#settings .pill b { display: none; width: 15px; height: 15px; border: 2.5px solid #c5d8eb; border-top-color: var(--blue); border-radius: 50%; animation: turn 0.7s linear infinite; }
+#settings [data-state="on"] .picture, #settings [data-state="loading"] .picture { background: var(--blue); color: #fff; }
+#settings [data-state="on"] .pill { background: var(--blue); }
+#settings [data-state="loading"] .pill { background: #7ea6cf; }
+#settings [data-state="on"] .pill i, #settings [data-state="loading"] .pill i { transform: translateX(-20px); }
+#settings [data-state="loading"] .pill b, #settings [data-state="failed"] .name small { display: block; }
+#settings [data-state="failed"] .pill { background: none; box-shadow: inset 0 0 0 2px #b3261e; }
+#settings .hours { display: flex; gap: 4px; margin-block-start: 8px; padding: 4px; border-radius: 14px; background: var(--stone); }
+#settings .hours button { flex: 1; min-height: 44px; border-radius: 11px; font-weight: 600; }
+#settings .hours [aria-pressed="true"] { background: var(--blue); color: #fff; }
+@keyframes turn { to { transform: rotate(360deg); } }
 /* Always says whether the buses are live, late, missing or recorded. */
 #bus-status { position: fixed; inset-block-start: 18px; inset-inline-end: 74px; z-index: 2; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px; background: var(--paper); border-radius: 20px; box-shadow: var(--shadow); font-size: 15px; font-weight: 700; text-align: start; }
 #bus-status i { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid var(--soft); }
@@ -232,6 +259,7 @@ footer a { color: inherit; }
 @media (max-width: 820px) {
   #top { inset-inline: 10px; inset-block-start: 10px; }
   .search { flex: 1; width: auto; }
+  #settings { inset: auto 8px max(8px, env(safe-area-inset-bottom)); width: auto; max-height: 70vh; max-height: 70dvh; border-radius: 24px; transform: translateY(18px); transform-origin: bottom; }
   #tools { inset-block-start: 68px; inset-inline-end: 10px; }
   #dock { inset: auto 0 0; width: auto; gap: 0; }
   #dock > * { border-radius: 0; box-shadow: none; }

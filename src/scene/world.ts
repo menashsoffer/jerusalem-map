@@ -7,7 +7,7 @@ import { joinPlans, type LandmarkHit, type LandmarkPlan } from "../landmarks/lan
 import { createStones } from "../landmarks/stones";
 import type { Guests } from "../life/guests";
 import type { Rgb } from "./buildings";
-import { createDistrict, STAGES, type District, type Kit } from "./district";
+import { createDistrict, STAGES, type District, type Extras, type Kit } from "./district";
 import { createLight, type Hour } from "./light";
 import { createFacadeSet } from "./stoneFacade";
 import { createSurroundings, type Extent } from "./surroundings";
@@ -37,6 +37,8 @@ export interface World {
   tick(seconds: number, target: Vector3): void;
   /** Another part of the city. It is built bit by bit while frames are drawn, as soon as the eye is near enough. */
   addArea(city: City): void;
+  /** Switches things on and off. What is off is not built. Done when all that is near has it; fails when something could not be built. */
+  setExtras(extras: Extras): Promise<void>;
   /** Something is still being built, so more frames are needed. */
   isBuilding(): boolean;
 }
@@ -52,10 +54,12 @@ const LIVELY_M = 200;
 /** Milliseconds of building between two pictures. A single piece may take longer. */
 const WORK_MS = 8;
 
+export const ALL_EXTRAS: Extras = { street: true, people: true, traffic: true, riders: true, buses: true };
+
 const lowestOf = ({ terrain }: City): number => terrain.heights.reduce((low, height) => Math.min(low, height), Infinity);
 
 /** `extent`: the whole map with the areas that come later. Without it the map ends with `city`. */
-export function createWorld(city: City, renderer: WebGLRenderer, quality: "high" | "low", guests?: Guests, extent: Extent = { rect: groundRect(city.terrain), lowest: lowestOf(city) }): World {
+export function createWorld(city: City, renderer: WebGLRenderer, quality: "high" | "low", guests?: Guests, extent: Extent = { rect: groundRect(city.terrain), lowest: lowestOf(city) }, extras: Extras = ALL_EXTRAS): World {
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;
   // Asking whether every shader is fine makes the browser wait for each of them.
@@ -83,7 +87,10 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
   const districts: District[] = [];
   const plan = joinPlans([]);
   let colours: ((index: number) => Rgb) | null = null, isShown = true, night = 0;
-  let work: { district: District; steps: Generator<void, void> } | null = null;
+  let work: { district: District; steps: Generator<void, void>; /** Set while it is about what is switched on. */ wanted: Extras | null } | null = null;
+  const waiting: { done(): void; fail(error: unknown): void }[] = [];
+  /** What an area could not be fitted with. It is tried again once somebody changes a switch. */
+  const unfit = new WeakMap<District, Extras>(), fits = (district: District): boolean => district.isFitting(extras) || unfit.get(district) === extras;
 
   const add = (own: City, isFirst: boolean): District => {
     const last = districts[districts.length - 1], first = last ? last.first + last.city.buildings.length : 0;
@@ -102,7 +109,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
   let isWarming = false, hasDrawn = false;
   /** After a step up or down: the new things need the hour, a place in the picture and their shadows. */
   const settle = (district: District): void => {
-    district.life?.setNight(night);
+    district.setNight(night);
     seenDistance = 0;
   };
   const start = add(city, true);
@@ -119,20 +126,27 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
   };
   /** Puts away what is far and builds what is near, a few milliseconds at a time. */
   const build = (): void => {
+    for (const district of districts) if (district.trim(extras)) settle(district);
     for (const district of districts) if (work?.district !== district && STAGES.indexOf(district.stage) > wish(district)) { district.fall(); settle(district); }
     const until = performance.now() + WORK_MS;
     do {
       if (!work) {
-        const district = districts.find((one) => STAGES.indexOf(one.stage) < wish(one));
-        if (!district) return;
-        work = { district, steps: district.rise() };
+        const rising = districts.find((one) => STAGES.indexOf(one.stage) < wish(one)), district = rising ?? districts.find((one) => !fits(one));
+        if (!district) {
+          for (const { done } of waiting.splice(0)) done();
+          return;
+        }
+        work = { district, steps: rising ? district.rise() : district.fit(extras), wanted: rising ? null : extras };
       }
-      const { district, steps } = work;
+      const { district, steps, wanted } = work;
       try {
         if (steps.next().done) { settle(district); work = null; }
       } catch (error) {
         console.error(error);
-        stuck.add(district);
+        if (wanted) {
+          unfit.set(district, wanted);
+          for (const { fail } of waiting.splice(0)) fail(error);
+        } else stuck.add(district);
         work = null;
       }
     } while (performance.now() < until);
@@ -161,7 +175,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
       facades.setNight(night);
       stones.setNight(night);
       surroundings.setNight(night);
-      for (const { life } of districts) life?.setNight(night);
+      for (const district of districts) district.setNight(night);
       renderer.toneMappingExposure = mood.exposure;
     },
     showWallThings: (next) => {
@@ -176,7 +190,12 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
     },
     relight: () => { seenDistance = 0; },
     addArea: (own) => { add(own, false); },
-    isBuilding: () => work !== null || isWarming || districts.some((district) => STAGES.indexOf(district.stage) !== wish(district)),
+    setExtras: (next) => {
+      // A district that is being fitted goes on to the end with what it was asked for, and is then fitted again.
+      extras = { ...next };
+      return new Promise((done, fail) => { waiting.push({ done, fail }); });
+    },
+    isBuilding: () => work !== null || isWarming || waiting.length > 0 || districts.some((district) => STAGES.indexOf(district.stage) !== wish(district) || !fits(district)),
     tick: (seconds, target) => {
       // Nothing holds up the very first picture.
       if (hasDrawn) build();
