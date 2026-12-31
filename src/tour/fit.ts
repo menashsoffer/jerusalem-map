@@ -1,3 +1,5 @@
+import { EDGE_M, keepInside, type Rect } from "../data/areas";
+
 /** The part of the map that has to fit in the picture: a box, half of its `length` along `axis` and half of its `width` across, in metres. */
 export interface Look { x: number; z: number; axis: { x: number; z: number }; length: number; width: number }
 
@@ -24,9 +26,10 @@ const isPhoneLayout = (width: number): boolean => width <= PHONE_WIDTH_PX;
 export const looksAlong = ({ width, height }: Pick<Screen, "width" | "height">): boolean => isPhoneLayout(width) || width < height;
 
 /** How far the eye has to be. On a computer it may look from any side, so there the whole diagonal has to fit. */
-export function fitDistance(look: Look, screen: Screen): number {
+/** `nearest`: how close the eye may come to something small. */
+export function fitDistance(look: Look, screen: Screen, nearest = NEAREST_M): number {
   const { width, height, cardTop } = screen, pixels = height / 2 / Math.tan(HALF_ANGLE);
-  const limit = (away: number): number => Math.min(FARTHEST_M, Math.max(NEAREST_M, away));
+  const limit = (away: number): number => Math.min(FARTHEST_M, Math.max(nearest, away));
   if (!isPhoneLayout(width)) {
     const half = Math.hypot(look.length, look.width), across = looksAlong(screen) ? look.width : half, side = Math.max(80, (width - PANEL_WIDTH_PX) / 2 - SIDE_PX), below = Math.max(80, height / 2 - PIN_PX * 2);
     return limit(Math.max((across * pixels) / side + half * DOWN.cos, half * ((pixels * DOWN.sin) / below + DOWN.cos)));
@@ -37,4 +40,17 @@ export function fitDistance(look: Look, screen: Screen): number {
     look.length * ((pixels * DOWN.sin) / below + DOWN.cos), look.length * ((pixels * DOWN.sin) / above - DOWN.cos),
     (look.width * pixels) / side + look.length * DOWN.cos,
   ));
+}
+
+export interface Picture { x: number; z: number; distance: number; axis: { x: number; z: number } }
+
+/** Where to look, and from how far, so that all these points are in the picture. The eye looks along `axis`. */
+export function pictureOf(points: readonly { x: number; z: number }[], axis: { x: number; z: number }, grounds: readonly Rect[], screen: Screen, nearest = NEAREST_M): Picture {
+  const long = Math.hypot(axis.x, axis.z) || 1, ax = axis.x / long, az = axis.z / long;
+  const along = points.map(({ x, z }) => x * ax + z * az), across = points.map(({ x, z }) => z * ax - x * az);
+  const middle = (all: readonly number[]): number => (Math.min(...all) + Math.max(...all)) / 2, a = middle(along), c = middle(across);
+  // Near the edge of the map the eye cannot look at the middle of the points, so they are measured from where it does look.
+  const focus = keepInside(grounds, a * ax - c * az, a * az + c * ax, EDGE_M), fa = focus.x * ax + focus.z * az, fc = focus.z * ax - focus.x * az;
+  const reach = (all: readonly number[], from: number): number => Math.max(...all.map((one) => Math.abs(one - from)));
+  return { ...focus, axis: { x: ax, z: az }, distance: fitDistance({ ...focus, axis: { x: ax, z: az }, length: reach(along, fa), width: reach(across, fc) }, screen, nearest) };
 }

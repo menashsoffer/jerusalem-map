@@ -145,6 +145,6 @@ export function createBusFeed({ fetchJson, now, onFixes }: Tools): Feed {
 
 export async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
   const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), credentials: "omit", referrerPolicy: "no-referrer" });
-  if (!response.ok) throw new Error(`The bus source answered ${response.status}`);
+  if (!response.ok) throw new Error(`The source answered ${response.status}`);
   return response.json();
 }

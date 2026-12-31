@@ -17,7 +17,7 @@ export interface FoundItem { index: number; building: Building; finding: Finding
 const LIST_LIMIT = 40;
 const TRUTH = [
   ["מומצא", "התושבים, הגילים, הארנונה, העסקים, הסתירות, הפניות למוקד, הניקיון, גני הילדים והמשפחתונים."],
-  ["אמיתי", "קווי המתאר של המבנים, הרחובות וכיווני הנסיעה, מעברי החציה, הצמתים המרומזרים, תחנות האוטובוס ו־49 ספסלים. מיקומי האוטובוסים אמיתיים, באיחור של כמה דקות או בהקלטה."],
+  ["אמיתי", "קווי המתאר של המבנים, הרחובות וכיווני הנסיעה, מעברי החציה, הצמתים המרומזרים, תחנות האוטובוס ו־49 ספסלים. מיקומי האוטובוסים אמיתיים, באיחור של כמה דקות או בהקלטה. המקלטים הציבוריים אמיתיים, נכון ליוני 2025."],
   ["לפי התקן, לא לפי סקר", "סימון הכביש, החצים, התמרורים וצבעי אבני השפה. הם לא מראים איפה מותר לחנות."],
   ["המחשה", "רוב הגבהים, החזיתות והגגות, החנויות והשלטים, המכוניות, הרכבת הקלה, האנשים, הנוסעים, הדלתות והעצירות בתחנה גם באוטובוסים האמיתיים, הפנסים, שאר ריהוט הרחוב ורוב העצים."],
 ] as const;
@@ -25,7 +25,7 @@ const TRUTH = [
 const chip = (text: string, isOn: boolean, onclick: () => void): HTMLElement =>
   el("button", { className: "chip", type: "button", ariaPressed: String(isOn), onclick }, text);
 
-const heading = (text: string, note: string): HTMLElement => el("header", {}, el("h2", {}, text), el("p", {}, note));
+const heading = (text: string, note?: string): HTMLElement => el("header", {}, el("h2", {}, text), note === undefined ? null : el("p", {}, note));
 
 export function introPanel(counts: { buildings: number; findings: number; mappedFloors: number }, startTour: () => void): HTMLElement {
   const fact = (value: number, text: string): HTMLElement => el("div", {}, el("strong", {}, number(value)), el("span", {}, text));
@@ -72,10 +72,12 @@ export function cleanedAgo(hours: number): string {
 
 export interface ServiceLayers { cleaning: boolean; kindergarten: boolean; daycare: boolean }
 
-export function servicesPanel(layers: ServiceLayers, demo: DemoCity, toggle: (layer: keyof ServiceLayers) => void): HTMLElement {
+export function servicesPanel(layers: ServiceLayers, demo: DemoCity, toggle: (layer: keyof ServiceLayers) => void, real: HTMLElement): HTMLElement {
   const count = (kind: string): number => demo.places.filter((place) => place.kind === kind).length;
   return el("section", {},
-    heading("שירותים בעיר", "נתונים מומצאים. לחיצה על רחוב מראה מי ניקה ומתי."),
+    // What is real comes first and stands apart from what is made up.
+    heading("שירותים בעיר"), real,
+    el("p", { className: "made-up" }, "נתונים מומצאים. לחיצה על רחוב מראה מי ניקה ומתי."),
     el("div", { className: "chips" },
       chip("ניקיון רחובות", layers.cleaning, () => toggle("cleaning")),
       chip(`גני ילדים ${count("kindergarten")}`, layers.kindergarten, () => toggle("kindergarten")),

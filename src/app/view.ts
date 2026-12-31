@@ -1,6 +1,6 @@
 import { MathUtils, Raycaster, Vector2, Vector3 } from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
-import { keepInside, type Rect } from "../data/areas";
+import { EDGE_M, keepInside, type Rect } from "../data/areas";
 import type { Terrain } from "../data/cityData";
 import { groundAt } from "../scene/terrain";
 import type { World } from "../scene/world";
@@ -52,7 +52,7 @@ const ease = (share: number): number => (share < 0.5 ? 4 * share ** 3 : 1 - (-2 
 export interface Land { terrain: Terrain; grounds: readonly Rect[] }
 
 /** Metres from the edge of the map to the middle of the picture, and to a walker. */
-const EDGE_M = 150, WALK_EDGE_M = 60;
+const WALK_EDGE_M = 60;
 
 export function createView(world: World, land: Land, roofAt: (x: number, z: number, margin?: number) => number | null, isStone: (x: number, z: number, margin?: number) => boolean, stage: HTMLElement, pad: WalkPad): View {
   const { camera, renderer, scene } = world;

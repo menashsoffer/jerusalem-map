@@ -18,7 +18,8 @@ import { buildingCard, buildingTitle, landmarkCard } from "../ui/buildingCard";
 import { el, icon, need, type IconName } from "../ui/dom";
 import { cleanedAgo, findingsPanel, heatPanel, introPanel, routePanel, servicesPanel, type FoundItem, type HeatKind, type ServiceLayers } from "../ui/panels";
 import { searchBox } from "../ui/search";
-import { fitDistance, looksAlong } from "../tour/fit";
+import { shelterSwitch } from "../ui/shelterCard";
+import { fitDistance, looksAlong, pictureOf, type Screen } from "../tour/fit";
 import { findStories, type Spot, type Step } from "../tour/stories";
 import { createTour } from "../tour/tour";
 import { createBusLayer } from "./busLayer";
@@ -26,6 +27,7 @@ import { createLabels, type Label } from "./labels";
 import { FLAGGED, HEAT_CELL_M, heatLayer, hideBelow, listFindings, QUIET } from "./layers";
 import { cityNames } from "./names";
 import { createOverlays } from "./overlays";
+import { createShelterLayer, densest } from "./shelterLayer";
 import { planSurvey, suggestStops, surveyStart, type Survey } from "./survey";
 import { streetView } from "./streetView";
 import { createWalkPad } from "../ui/walkPad";
@@ -40,6 +42,10 @@ const STREET_TAP_M = 9;
 const DEFAULT_STOPS = 10;
 const WALK_NAMES_M = 110;
 const BUS_VIEW_M = 170;
+/** Two shelters that stand 40 m apart have a finger's room between them from here. On foot only shelters nearby show. */
+const SHELTERS_NEAREST_M = 130, WALK_SHELTERS_M = 350;
+/** Half the width and depth, in metres, of what an upright phone shows with pins that can be told apart. */
+const UPRIGHT_PART_M = { x: 250, z: 350 };
 /** The panel of a phone is never higher than this. See styles.css. */
 const PANEL_SHARE = 0.42;
 /** The middle of a bus may lie this far behind the spot that a tap hits. */
@@ -82,7 +88,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   const select = (index: number | null, fly = false): void => {
     tour.leave();
     selected = index;
-    busLayer.close();
+    closeCards();
     overlays.select(index === null ? null : city.buildings[index], index !== null && plan.replaced.has(index));
     if (index !== null && fly) view.flyTo(city.buildings[index].centre.x, city.buildings[index].centre.z);
     showPanel();
@@ -103,7 +109,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   };
   const suggest = (count: number): void => {
     chosen.clear();
-    busLayer.close();
+    closeCards();
     suggestStops(city, found, count).forEach((index) => chosen.add(index));
     replan();
     selected = null;
@@ -164,7 +170,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
         filter: (next) => { rule = next; showLayer(); showPanel(); }, open: (index) => select(index, true), toRoute: () => suggest(DEFAULT_STOPS),
       });
       case "heat": return heatPanel(heat, heatMax, HEAT_CELL_M, hideBelow(heat), heatMissing, (kind) => { heat = kind; showLayer(); showPanel(); });
-      case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); });
+      case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); }, realSwitch());
       case "route": return routePanel(survey?.route ?? null, new Map([...chosen].map((index) => [String(index), { index, building: city.buildings[index] }])), {
         open: (index) => select(index, true), remove: toggleStop, suggest, copy: copyList,
       });
@@ -173,9 +179,9 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   const showPanel = (): void => {
     const step = tour.card();
     if (step) { panel.replaceChildren(step); panel.scrollTop = 0; return; }
-    const index = selected, bus = busLayer.card();
-    document.body.classList.toggle("has-card", index !== null || bus !== null);
-    if (bus) { panel.replaceChildren(bus); return; }
+    const index = selected, moving = busLayer.card(), card = moving ?? shelters.card();
+    document.body.classList.toggle("has-card", index !== null || card !== null);
+    if (card) { panel.replaceChildren(card); if (!moving) panel.scrollTop = 0; return; }
     const place = demo.places.find((candidate) => candidate.building === index);
     const landmark = index === null ? undefined : plan.replaced.get(index), holy = index === null ? undefined : plan.holyPlace.get(index);
     panel.replaceChildren(index === null ? modePanel() : holy ? landmarkCard(LANDMARKS[holy], () => select(null)) : buildingCard(city.buildings[index], demo.records[index], {
@@ -191,6 +197,10 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     showPanel();
   };
 
+  const screenNow = (): Screen => {
+    const width = stage.clientWidth, height = stage.clientHeight;
+    return { width, height, cardTop: height - modeBar.offsetHeight - (panel.offsetHeight || height * PANEL_SHARE) };
+  };
   /** One step of the tour, shown with the layers that people can also open themselves. */
   const showStep = ({ scene, look }: Step): void => {
     const show = (layers: ServiceLayers): void => { Object.assign(services, layers); setMode("services"); };
@@ -205,15 +215,14 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
       case "places": show({ cleaning: false, kindergarten: true, daycare: true }); break;
     }
     // On an upright screen the long side of what matters has to run into the picture, not across it.
-    const width = stage.clientWidth, height = stage.clientHeight;
-    const cardTop = height - modeBar.offsetHeight - (panel.offsetHeight || height * PANEL_SHARE);
-    view.flyTo(look.x, look.z, fitDistance(look, { width, height, cardTop }), scene.kind === "building", looksAlong({ width, height }) ? look.axis : undefined);
+    const screen = screenNow();
+    view.flyTo(look.x, look.z, fitDistance(look, screen), scene.kind === "building", looksAlong(screen) ? look.axis : undefined);
   };
   /** Remembers what the person had chosen, and gives back the way to restore it. */
   const keepChoices = (): (() => void) => {
     const kept = { rule, heat, services: { ...services }, chosen: [...chosen] };
     selected = null;
-    busLayer.close();
+    closeCards();
     return () => {
       ({ rule, heat } = kept);
       Object.assign(services, kept.services);
@@ -239,7 +248,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     const entry = demo.cleaning[best];
     if (!entry) return false;
     selected = null;
-    busLayer.close();
+    closeCards();
     overlays.select(null);
     showPanel();
     panel.prepend(el("p", { className: "street", role: "status" }, el("strong", {}, city.lines[best].name ?? "רחוב ללא שם"), `נוקה ${cleanedAgo(entry.hoursAgo)}, צוות ${entry.crew} (דמה)`));
@@ -248,9 +257,31 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   };
   const busLayer = createBusLayer(buses, {
     labels, isPhone, groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, wait: () => feed.wait(),
-    onChange: () => { tour.leave(); selected = null; overlays.select(null); showPanel(); },
+    onChange: () => { tour.leave(); selected = null; shelters.close(); overlays.select(null); showPanel(); },
     onPress: ({ x, z }) => { if (!view.isWalking()) view.flyTo(x, z, BUS_VIEW_M, true); },
   });
+  const realSwitch = (): HTMLElement => shelterSwitch(shelters.state, shelters.file, shelters.toggle);
+  /** Shows all these shelters. Without an `axis` the eye goes on looking the way it does now. */
+  const showShelters = (some: readonly { x: number; z: number }[], axis?: { x: number; z: number }): void => {
+    const from = view.focus(), picture = pictureOf(some, axis ?? { x: world.camera.position.x - from.x, z: world.camera.position.z - from.z }, land.grounds, screenNow(), SHELTERS_NEAREST_M);
+    view.flyTo(picture.x, picture.z, picture.distance, false, picture.axis);
+  };
+  /** A card, a street or the tour is open. What arrives late from the network leaves it alone. */
+  const isBusy = (): boolean => tour.isOpen() || document.body.classList.contains("has-card") || panel.querySelector(".street") !== null;
+  const shelters = createShelterLayer(stage, {
+    load: async () => insidePage("shelters") ?? await fetchJson("./data/shelters.json", 20_000),
+    groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, isWalking: view.isWalking,
+    onFew: (all) => { if (!view.isWalking() && !isBusy()) showShelters(looksAlong(screenNow()) ? densest(all, UPRIGHT_PART_M) : all, { x: 0, z: 1 }); },
+    onState: () => {
+      // Only the switch is drawn again. Whatever else is open stays as it is.
+      const old = panel.querySelector(".real"), hadFocus = old?.contains(document.activeElement);
+      old?.replaceWith(realSwitch());
+      if (hadFocus) panel.querySelector<HTMLElement>(".real button")?.focus({ preventScroll: true });
+    },
+    onChoice: () => { selected = null; busLayer.close(); overlays.select(null); showPanel(); },
+    onPress: (members) => { if (view.isWalking()) return; if (members.length > 1) showShelters(members); else view.flyTo(members[0].x, members[0].z); },
+  });
+  const closeCards = (): void => { busLayer.close(); shelters.close(); };
   view.onTap((raycaster) => {
     if (busLayer.tap(raycaster, () => Math.min(...([[world.solids(), BUS_BEHIND_M.stone], [[tapGround], BUS_BEHIND_M.ground]] as const).map(([things, more]) => (raycaster.intersectObjects([...things], true)[0]?.distance ?? Infinity) + more)))) return;
     const landmark = world.pickLandmark(raycaster);
@@ -265,11 +296,12 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   });
   view.onFrame(() => {
     busLayer.follow(view.isWalking());
+    shelters.place(world.camera, mode === "services" && !tour.isOpen(), view.isWalking() ? WALK_SHELTERS_M : Infinity);
     labels.place(world.camera, view.isWalking() ? WALK_NAMES_M : Infinity, !tour.isOpen());
   });
 
   for (const [key, [iconName, text]] of Object.entries(MODES) as [Mode, readonly [IconName, string]][]) {
-    const button = el("button", { type: "button", onclick: () => { tour.leave(); selected = null; busLayer.close(); overlays.select(null); setMode(key); } }, icon(iconName), el("span", {}, text));
+    const button = el("button", { type: "button", onclick: () => { tour.leave(); selected = null; closeCards(); overlays.select(null); setMode(key); } }, icon(iconName), el("span", {}, text));
     button.dataset.mode = key;
     modeBar.append(button);
   }
@@ -320,6 +352,6 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     nameAll();
     showLayer();
     // The counts in the panel of the mode have grown. A card that is open stays as it is.
-    if (!tour.isOpen() && !document.body.classList.contains("has-card") && !panel.querySelector(".street")) showPanel();
+    if (!isBusy()) showPanel();
   };
 }
