@@ -42,8 +42,8 @@ export interface World {
 }
 
 const FAR_M = 5200;
-/** Seconds of traffic played before the first picture, so that the streets start out busy. */
-const WARM_UP_STEPS = 40;
+/** Steps of traffic played before cars and people are shown, so that the streets start out busy. A few at a time, so that the picture does not stop. */
+const WARM_UP_STEPS = 40, WARM_UP_AT_ONCE = 5;
 const STALE_TURN = Math.cos((14 * Math.PI) / 180);
 /** How far the eye may be from an area to have it near or standing. Leaving takes `SLACK_M` more, so that nobody flickers on a border. */
 const NEAR_M = { high: 700, low: 350 }, STANDING_M = { high: 4000, low: 2600 }, SLACK_M = 250;
@@ -58,6 +58,8 @@ const lowestOf = ({ terrain }: City): number => terrain.heights.reduce((low, hei
 export function createWorld(city: City, renderer: WebGLRenderer, quality: "high" | "low", guests?: Guests, extent: Extent = { rect: groundRect(city.terrain), lowest: lowestOf(city) }): World {
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;
+  // Asking whether every shader is fine makes the browser wait for each of them.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -95,14 +97,17 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
     return district;
   };
   const paintOne = (district: District): void => { const { first } = district, all = colours; district.paint(all && ((index) => all(first + index))); };
-  const warm = new WeakSet<object>();
+  /** Steps of the warm-up that each area has behind it. */
+  const warm = new WeakMap<object, number>();
+  let isWarming = false;
   /** After a step up or down: the new things need the hour, a place in the picture and their shadows. */
   const settle = (district: District): void => {
     district.life?.setNight(night);
     seenDistance = 0;
   };
   const start = add(city, true);
-  for (let i = 1; i < STAGES.length; i++) for (const _ of start.rise()) { /* The first area is there before the first picture. */ }
+  // Ground, houses and landmarks are there before the first picture. Streets, trees, cars and people follow while it can already be moved.
+  for (const _ of start.rise()) { /* In one go. */ }
 
   /** Areas that could not be built further. They stay as they are, and the rest of the map goes on. */
   const stuck = new WeakSet<District>();
@@ -171,7 +176,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
     },
     relight: () => { seenDistance = 0; },
     addArea: (own) => { add(own, false); },
-    isBuilding: () => work !== null || districts.some((district) => STAGES.indexOf(district.stage) !== wish(district)),
+    isBuilding: () => work !== null || isWarming || districts.some((district) => STAGES.indexOf(district.stage) !== wish(district)),
     tick: (seconds, target) => {
       build();
       camera.getWorldDirection(looking);
@@ -187,6 +192,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
         seenLooking.copy(looking);
       }
       light.centre(camera.position);
+      isWarming = false;
       for (const { life, city: own, first } of districts) {
         // The real buses run in the first area. Their names and times show from far away, so there everything goes on.
         const isHost = guests !== undefined && first === 0;
@@ -194,8 +200,14 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
         if (!life) continue;
         life.group.visible = isHost || distanceTo(groundRect(own.terrain), target.x, target.z) < LIVELY_M;
         if (!life.group.visible) continue;
-        if (!warm.has(life)) for (let i = 0; i < WARM_UP_STEPS; i++) life.step(0.25, target);
-        warm.add(life);
+        const done = warm.get(life) ?? 0;
+        if (done < WARM_UP_STEPS) {
+          for (let i = 0; i < WARM_UP_AT_ONCE; i++) life.step(0.25, target);
+          warm.set(life, done + WARM_UP_AT_ONCE);
+          isWarming = true;
+          life.group.visible = false;
+          continue;
+        }
         life.step(seconds, target);
       }
       surroundings.blow(seconds);

@@ -145,13 +145,17 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
     const paving = createStreets(paved, surroundings, quality);
     parts.push(paving);
     yield;
-    parts.push(createTracks(city, surroundings), createLightRail(city, surroundings), createWalls(city, facades.plain, plan.alleys), createStreetPlates(city, floor, surroundings, quality), createAlleys(city, plan.alleys, stones, quality));
+    parts.push(createTracks(city, surroundings), createLightRail(city, surroundings), createWalls(city, facades.plain, plan.alleys));
+    yield;
+    parts.push(createStreetPlates(city, floor, surroundings, quality), createAlleys(city, plan.alleys, stones, quality));
     yield;
     const onWalls = createWallThings(city, floor, objects, quality, isReplaced, (x, z) => coveredUpTo(plan.alleys, x, z));
     yield;
-    const others = [
-      ...createTrees(city, surroundings, quality, plan.cypresses), ...createProps({ ...city, street: { ...city.street, parked: freeParking(city, plan), lamps: city.street.lamps.filter(({ x, z }) => !isInAlley(plan.alleys, x, z)) } }, objects, quality), ...createRoofDetails(ordinary, objects, quality, createDomeFinder()),
-    ];
+    const others = [...createTrees(city, surroundings, quality, plan.cypresses)];
+    yield;
+    others.push(...createProps({ ...city, street: { ...city.street, parked: freeParking(city, plan), lamps: city.street.lamps.filter(({ x, z }) => !isInAlley(plan.alleys, x, z)) } }, objects, quality));
+    yield;
+    others.push(...createRoofDetails(ordinary, objects, quality, createDomeFinder()));
     yield;
     others.push(...createPavementLife(city, floor, (x, z) => isTaken(x, z) ?? platformAt(x, z), objects, quality));
     yield;

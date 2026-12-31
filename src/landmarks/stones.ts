@@ -28,7 +28,7 @@ const STONES: Record<StoneSkin, Stone> = {
 
 function paint(kind: StoneSkin, size: number): { colour: HTMLCanvasElement; normals: HTMLCanvasElement } {
   const { size: metres, courses, block, light, relief, joint, bump, dirt, warm } = STONES[kind], random = randomFrom(`landmark ${kind}`);
-  const colour = newContext(size), height = newContext(size), course = size / courses, scale = size / metres, gap = (joint * size) / 1024;
+  const colour = newContext(size), height = newContext(size, size, true), course = size / courses, scale = size / metres, gap = (joint * size) / 1024;
   colour.fillStyle = "hsl(36 20% 56%)";
   colour.fillRect(0, 0, size, size);
   height.fillStyle = "rgb(70,70,70)";

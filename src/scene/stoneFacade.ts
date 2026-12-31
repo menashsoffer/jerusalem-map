@@ -29,14 +29,16 @@ const SIGN_GLOW = 0.6;
 /** Turns "how far things stand out" into a normal map, so that sunlight rakes over the stone. */
 export function toNormals(relief: CanvasRenderingContext2D, size: number, strength: number): HTMLCanvasElement {
   const source = relief.getImageData(0, 0, size, size).data, context = newContext(size), image = context.createImageData(size, size);
-  const at = (x: number, y: number): number => source[(((y + size) % size) * size + ((x + size) % size)) * 4] / 255;
+  // Runs over millions of pixels before the first picture, so it only does plain sums.
+  const { data } = image, share = strength / 255, row = size * 4, last = row - 4;
   for (let y = 0, i = 0; y < size; y++) {
-    for (let x = 0; x < size; x++, i += 4) {
-      const nx = (at(x - 1, y) - at(x + 1, y)) * strength, ny = (at(x, y + 1) - at(x, y - 1)) * strength, length = Math.hypot(nx, ny, 1);
-      image.data[i] = (nx / length) * 127 + 128;
-      image.data[i + 1] = (ny / length) * 127 + 128;
-      image.data[i + 2] = (1 / length) * 127 + 128;
-      image.data[i + 3] = 255;
+    const here = y * row, above = y === 0 ? (size - 1) * row : here - row, below = y === size - 1 ? 0 : here + row;
+    for (let x = 0; x < row; x += 4, i += 4) {
+      const nx = (source[here + (x === 0 ? last : x - 4)] - source[here + (x === last ? 0 : x + 4)]) * share, ny = (source[below + x] - source[above + x]) * share, part = 127 / Math.sqrt(nx * nx + ny * ny + 1);
+      data[i] = nx * part + 128;
+      data[i + 1] = ny * part + 128;
+      data[i + 2] = part + 128;
+      data[i + 3] = 255;
     }
   }
   context.putImageData(image, 0, 0);
