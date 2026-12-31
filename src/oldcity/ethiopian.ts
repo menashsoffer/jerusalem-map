@@ -90,15 +90,15 @@ function front(degrees: number, { half, proud, eaves, peak, openings }: Front): 
   const beside = (spot: Spot, along: number): Spot => [spot[0] + t[0] * along, spot[1] + t[1] * along];
   const top: readonly (readonly [number, number])[] = [[0, eaves], [half, peak], [half * 2, eaves]];
   const shapes: Shape[] = [{
-    kind: "wall", skin: "trim", tint: TRIM, from: beside(c, -half), to: beside(c, half),
+    kind: "wall", skin: "ashlar", tint: STONE, from: beside(c, -half), to: beside(c, half),
     outer: on(faceR + 2, degrees), bottom: WALL_BOTTOM, top, openings,
   }];
   const point = (base: Spot, along: number, up: number): readonly [number, number, number] => { const [x, z] = beside(base, along); return [x, up, z]; };
   for (const end of [-half, half]) {
     // The side, from the front back into the round wall, seen from both sides where it stands above the cornice.
     const outerEnd = beside(c, end), innerEnd = beside(on(Math.sqrt(BODY_R * BODY_R - end * end) - 0.1, degrees), end), away = Math.sign(end) * 2;
-    shapes.push({ kind: "wall", skin: "trim", tint: TRIM, from: outerEnd, to: innerEnd, outer: beside(outerEnd, away), bottom: WALL_BOTTOM, top: eaves });
-    if (eaves > BODY_TOP) shapes.push({ kind: "wall", skin: "trim", tint: TRIM, from: innerEnd, to: outerEnd, outer: beside(outerEnd, -away), bottom: WALL_BOTTOM, top: eaves });
+    shapes.push({ kind: "wall", skin: "ashlar", tint: STONE, from: outerEnd, to: innerEnd, outer: beside(outerEnd, away), bottom: WALL_BOTTOM, top: eaves });
+    if (eaves > BODY_TOP) shapes.push({ kind: "wall", skin: "ashlar", tint: STONE, from: innerEnd, to: outerEnd, outer: beside(outerEnd, -away), bottom: WALL_BOTTOM, top: eaves });
     // The slope that closes the pediment from above.
     shapes.push({
       kind: "face", skin: "trim", tint: TRIM,
@@ -107,7 +107,7 @@ function front(degrees: number, { half, proud, eaves, peak, openings }: Front): 
     });
   }
   // Back of a gable that stands above the roof, so nobody sees into the church.
-  if (eaves > BODY_TOP) shapes.push({ kind: "wall", skin: "trim", tint: TRIM, from: beside(back, half), to: beside(back, -half), outer: [0, 0], bottom: 10.5, top });
+  if (eaves > BODY_TOP) shapes.push({ kind: "wall", skin: "ashlar", tint: STONE, from: beside(back, half), to: beside(back, -half), outer: [0, 0], bottom: 10.5, top });
   return shapes;
 }
 
