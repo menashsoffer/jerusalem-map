@@ -24,9 +24,10 @@ const isPhoneLayout = (width: number): boolean => width <= PHONE_WIDTH_PX;
 export const looksAlong = ({ width, height }: Pick<Screen, "width" | "height">): boolean => isPhoneLayout(width) || width < height;
 
 /** How far the eye has to be. On a computer it may look from any side, so there the whole diagonal has to fit. */
-export function fitDistance(look: Look, screen: Screen): number {
+/** `nearest`: how close the eye may come to something small. */
+export function fitDistance(look: Look, screen: Screen, nearest = NEAREST_M): number {
   const { width, height, cardTop } = screen, pixels = height / 2 / Math.tan(HALF_ANGLE);
-  const limit = (away: number): number => Math.min(FARTHEST_M, Math.max(NEAREST_M, away));
+  const limit = (away: number): number => Math.min(FARTHEST_M, Math.max(nearest, away));
   if (!isPhoneLayout(width)) {
     const half = Math.hypot(look.length, look.width), across = looksAlong(screen) ? look.width : half, side = Math.max(80, (width - PANEL_WIDTH_PX) / 2 - SIDE_PX), below = Math.max(80, height / 2 - PIN_PX * 2);
     return limit(Math.max((across * pixels) / side + half * DOWN.cos, half * ((pixels * DOWN.sin) / below + DOWN.cos)));

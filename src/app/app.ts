@@ -27,7 +27,7 @@ import { createLabels, type Label } from "./labels";
 import { FLAGGED, HEAT_CELL_M, heatLayer, hideBelow, listFindings, QUIET } from "./layers";
 import { cityNames } from "./names";
 import { createOverlays } from "./overlays";
-import { createShelterLayer } from "./shelterLayer";
+import { createShelterLayer, densest } from "./shelterLayer";
 import { planSurvey, suggestStops, surveyStart, type Survey } from "./survey";
 import { streetView } from "./streetView";
 import { createWalkPad } from "../ui/walkPad";
@@ -42,8 +42,10 @@ const STREET_TAP_M = 9;
 const DEFAULT_STOPS = 10;
 const WALK_NAMES_M = 110;
 const BUS_VIEW_M = 170;
-/** One press on a group of shelters brings the eye this much nearer, and on foot only shelters nearby show. */
-const GROUP_SHARE = 0.45, GROUP_NEAREST_M = 90, WALK_SHELTERS_M = 350;
+/** Two shelters that stand 40 m apart have a finger's room between them from here. On foot only shelters nearby show. */
+const SHELTERS_NEAREST_M = 130, WALK_SHELTERS_M = 350;
+/** Half the width and depth, in metres, of what an upright phone shows with pins that can be told apart. */
+const UPRIGHT_PART_M = { x: 250, z: 350 };
 /** The panel of a phone is never higher than this. See styles.css. */
 const PANEL_SHARE = 0.42;
 /** The middle of a bus may lie this far behind the spot that a tap hits. */
@@ -168,7 +170,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
         filter: (next) => { rule = next; showLayer(); showPanel(); }, open: (index) => select(index, true), toRoute: () => suggest(DEFAULT_STOPS),
       });
       case "heat": return heatPanel(heat, heatMax, HEAT_CELL_M, hideBelow(heat), heatMissing, (kind) => { heat = kind; showLayer(); showPanel(); });
-      case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); }, shelterSwitch(shelters.state, shelters.toggle));
+      case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); }, shelterSwitch(shelters.state, shelters.file, shelters.toggle));
       case "route": return routePanel(survey?.route ?? null, new Map([...chosen].map((index) => [String(index), { index, building: city.buildings[index] }])), {
         open: (index) => select(index, true), remove: toggleStop, suggest, copy: copyList,
       });
@@ -258,19 +260,25 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     onChange: () => { tour.leave(); selected = null; shelters.close(); overlays.select(null); showPanel(); },
     onPress: ({ x, z }) => { if (!view.isWalking()) view.flyTo(x, z, BUS_VIEW_M, true); },
   });
-  const eyeAway = (): number => { const { x, z } = view.focus(), { position } = world.camera; return Math.hypot(position.x - x, position.y - groundAt(city.terrain, x, z), position.z - z); };
+  /** The picture in which these shelters fit, whatever side the eye looks from. */
+  const showShelters = (some: readonly { x: number; z: number }[], nearest: number, axis?: { x: number; z: number }): void => {
+    const xs = some.map(({ x }) => x), zs = some.map(({ z }) => z), [west, east, north, south] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    const half = Math.hypot(east - west, south - north) / 2, size = axis ? { length: (south - north) / 2, width: (east - west) / 2 } : { length: half, width: half };
+    view.flyTo((west + east) / 2, (north + south) / 2, fitDistance({ x: 0, z: 0, axis: axis ?? { x: 0, z: 1 }, ...size }, screenNow(), nearest), false, axis);
+  };
   const shelters = createShelterLayer(stage, {
     load: async () => insidePage("shelters") ?? await fetchJson("./data/shelters.json", 20_000),
-    groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh,
-    onFew: (all) => {
-      if (view.isWalking()) return;
-      // A few lie far from the rest. Without them the others are near enough to tell apart, also on a phone.
-      const range = (values: number[]): [number, number] => { const sorted = values.sort((a, b) => a - b), out = Math.floor(sorted.length * 0.1); return [sorted[out], sorted[sorted.length - 1 - out]]; };
-      const [west, east] = range(all.map(({ x }) => x)), [north, south] = range(all.map(({ z }) => z)), axis = { x: 0, z: 1 };
-      view.flyTo((west + east) / 2, (north + south) / 2, fitDistance({ x: 0, z: 0, axis, length: (south - north) / 2, width: (east - west) / 2 }, screenNow()), false, axis);
+    groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, isWalking: view.isWalking,
+    onFew: (all) => { if (!view.isWalking()) showShelters(looksAlong(screenNow()) ? densest(all, UPRIGHT_PART_M) : all, SHELTERS_NEAREST_M, { x: 0, z: 1 }); },
+    onState: () => {
+      // The file may come while something else is open. That stays as it is.
+      if (mode !== "services" || tour.isOpen() || document.body.classList.contains("has-card")) return;
+      const hadFocus = document.activeElement?.closest(".real") != null;
+      showPanel();
+      if (hadFocus) panel.querySelector<HTMLElement>(".real button")?.focus({ preventScroll: true });
     },
-    onChange: () => { selected = null; busLayer.close(); overlays.select(null); showPanel(); },
-    onPress: ({ x, z }, isGroup) => { if (!view.isWalking()) view.flyTo(x, z, isGroup ? Math.max(GROUP_NEAREST_M, eyeAway() * GROUP_SHARE) : undefined); },
+    onChoice: () => { selected = null; busLayer.close(); overlays.select(null); showPanel(); },
+    onPress: (members) => { if (view.isWalking()) return; if (members.length > 1) showShelters(members, SHELTERS_NEAREST_M); else view.flyTo(members[0].x, members[0].z); },
   });
   const closeCards = (): void => { busLayer.close(); shelters.close(); };
   view.onTap((raycaster) => {

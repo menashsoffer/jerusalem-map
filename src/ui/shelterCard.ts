@@ -25,11 +25,11 @@ export function shelterPin(): SVGSVGElement {
 }
 
 /** The real part of the services panel. Nothing is downloaded before the press. */
-export function shelterSwitch(state: LayerState, toggle: () => void): HTMLElement {
+export function shelterSwitch(state: LayerState, file: ShelterFile | null, toggle: () => void): HTMLElement {
   const word = { off: null, loading: "נטען", on: null, failed: "לא נטען · לנסות שוב" }[state];
   const chip = el("button", { type: "button", className: "chip", ariaPressed: String(state === "on" || state === "loading"), ariaBusy: String(state === "loading"), onclick: toggle }, `מקלטים ${SHELTER_COUNT}`, word && ` · ${word}`);
   chip.dataset.state = state;
-  return el("div", { className: "real" }, chip, realLabel());
+  return el("div", { className: "real" }, chip, realLabel(), state === "on" && file ? el("a", { href: file.url, target: "_blank", rel: "noopener" }, file.credit) : null);
 }
 
 export function shelterCard(shelter: Shelter, { credit, url }: ShelterFile, close: () => void): HTMLElement {

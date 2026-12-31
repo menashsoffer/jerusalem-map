@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { densest } from "../app/shelterLayer";
 import raw from "../../public/data/shelters.json";
 import { SHELTER_COUNT } from "../ui/shelterCard";
 import { groupPins, type Spot } from "./pinGroups";
@@ -47,5 +48,16 @@ describe("pins that are close together", () => {
   it("does not regroup when the map only moves", () => {
     const names = (all: typeof groups): string => all.map(({ members }) => [...members].sort((a, b) => a - b).join("+")).sort().join(" ");
     expect(names(groupPins(spots.map((spot) => spot && { x: spot.x + 37.3, y: spot.y - 12.9 }), 44))).toBe(names(groups));
+  });
+});
+
+describe("a screen that cannot show all of them", () => {
+  it("shows the box with the most shelters", () => {
+    const { shelters } = readShelters(raw), half = { x: 250, z: 350 }, box = densest(shelters, half);
+    const span = (axis: "x" | "z"): number => Math.max(...box.map((one) => one[axis])) - Math.min(...box.map((one) => one[axis]));
+    expect(span("x")).toBeLessThanOrEqual(500);
+    expect(span("z")).toBeLessThanOrEqual(700);
+    expect(box.length).toBeGreaterThanOrEqual(16);
+    expect(densest([], half)).toEqual([]);
   });
 });
