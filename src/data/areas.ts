@@ -25,6 +25,9 @@ export const unionOf = (rects: readonly Rect[]): Rect => ({
 
 export const distanceTo = ({ minX, minZ, maxX, maxZ }: Rect, x: number, z: number): number => Math.hypot(Math.max(minX - x, x - maxX, 0), Math.max(minZ - z, z - maxZ, 0));
 
+/** The point that the eye looks at from above stays this far from the edge of the map, in metres. */
+export const EDGE_M = 150;
+
 /**
  * The nearest place that is at least `margin` metres inside the map. Where two areas touch there is no edge, so one can cross.
  */

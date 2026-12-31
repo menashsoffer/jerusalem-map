@@ -19,7 +19,7 @@ import { el, icon, need, type IconName } from "../ui/dom";
 import { cleanedAgo, findingsPanel, heatPanel, introPanel, routePanel, servicesPanel, type FoundItem, type HeatKind, type ServiceLayers } from "../ui/panels";
 import { searchBox } from "../ui/search";
 import { shelterSwitch } from "../ui/shelterCard";
-import { fitDistance, looksAlong, type Screen } from "../tour/fit";
+import { fitDistance, looksAlong, pictureOf, type Screen } from "../tour/fit";
 import { findStories, type Spot, type Step } from "../tour/stories";
 import { createTour } from "../tour/tour";
 import { createBusLayer } from "./busLayer";
@@ -170,7 +170,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
         filter: (next) => { rule = next; showLayer(); showPanel(); }, open: (index) => select(index, true), toRoute: () => suggest(DEFAULT_STOPS),
       });
       case "heat": return heatPanel(heat, heatMax, HEAT_CELL_M, hideBelow(heat), heatMissing, (kind) => { heat = kind; showLayer(); showPanel(); });
-      case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); }, shelterSwitch(shelters.state, shelters.file, shelters.toggle));
+      case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); }, realSwitch());
       case "route": return routePanel(survey?.route ?? null, new Map([...chosen].map((index) => [String(index), { index, building: city.buildings[index] }])), {
         open: (index) => select(index, true), remove: toggleStop, suggest, copy: copyList,
       });
@@ -260,25 +260,26 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     onChange: () => { tour.leave(); selected = null; shelters.close(); overlays.select(null); showPanel(); },
     onPress: ({ x, z }) => { if (!view.isWalking()) view.flyTo(x, z, BUS_VIEW_M, true); },
   });
-  /** The picture in which these shelters fit, whatever side the eye looks from. */
-  const showShelters = (some: readonly { x: number; z: number }[], nearest: number, axis?: { x: number; z: number }): void => {
-    const xs = some.map(({ x }) => x), zs = some.map(({ z }) => z), [west, east, north, south] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-    const half = Math.hypot(east - west, south - north) / 2, size = axis ? { length: (south - north) / 2, width: (east - west) / 2 } : { length: half, width: half };
-    view.flyTo((west + east) / 2, (north + south) / 2, fitDistance({ x: 0, z: 0, axis: axis ?? { x: 0, z: 1 }, ...size }, screenNow(), nearest), false, axis);
+  const realSwitch = (): HTMLElement => shelterSwitch(shelters.state, shelters.file, shelters.toggle);
+  /** Shows all these shelters. Without an `axis` the eye goes on looking the way it does now. */
+  const showShelters = (some: readonly { x: number; z: number }[], axis?: { x: number; z: number }): void => {
+    const from = view.focus(), picture = pictureOf(some, axis ?? { x: world.camera.position.x - from.x, z: world.camera.position.z - from.z }, land.grounds, screenNow(), SHELTERS_NEAREST_M);
+    view.flyTo(picture.x, picture.z, picture.distance, false, picture.axis);
   };
+  /** A card, a street or the tour is open. What arrives late from the network leaves it alone. */
+  const isBusy = (): boolean => tour.isOpen() || document.body.classList.contains("has-card") || panel.querySelector(".street") !== null;
   const shelters = createShelterLayer(stage, {
     load: async () => insidePage("shelters") ?? await fetchJson("./data/shelters.json", 20_000),
     groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, isWalking: view.isWalking,
-    onFew: (all) => { if (!view.isWalking()) showShelters(looksAlong(screenNow()) ? densest(all, UPRIGHT_PART_M) : all, SHELTERS_NEAREST_M, { x: 0, z: 1 }); },
+    onFew: (all) => { if (!view.isWalking() && !isBusy()) showShelters(looksAlong(screenNow()) ? densest(all, UPRIGHT_PART_M) : all, { x: 0, z: 1 }); },
     onState: () => {
-      // The file may come while something else is open. That stays as it is.
-      if (mode !== "services" || tour.isOpen() || document.body.classList.contains("has-card")) return;
-      const hadFocus = document.activeElement?.closest(".real") != null;
-      showPanel();
+      // Only the switch is drawn again. Whatever else is open stays as it is.
+      const old = panel.querySelector(".real"), hadFocus = old?.contains(document.activeElement);
+      old?.replaceWith(realSwitch());
       if (hadFocus) panel.querySelector<HTMLElement>(".real button")?.focus({ preventScroll: true });
     },
     onChoice: () => { selected = null; busLayer.close(); overlays.select(null); showPanel(); },
-    onPress: (members) => { if (view.isWalking()) return; if (members.length > 1) showShelters(members, SHELTERS_NEAREST_M); else view.flyTo(members[0].x, members[0].z); },
+    onPress: (members) => { if (view.isWalking()) return; if (members.length > 1) showShelters(members); else view.flyTo(members[0].x, members[0].z); },
   });
   const closeCards = (): void => { busLayer.close(); shelters.close(); };
   view.onTap((raycaster) => {
@@ -351,6 +352,6 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     nameAll();
     showLayer();
     // The counts in the panel of the mode have grown. A card that is open stays as it is.
-    if (!tour.isOpen() && !document.body.classList.contains("has-card") && !panel.querySelector(".street")) showPanel();
+    if (!isBusy()) showPanel();
   };
 }
