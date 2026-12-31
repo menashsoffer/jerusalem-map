@@ -1,8 +1,8 @@
 import { BufferGeometry, Float32BufferAttribute, ShapeUtils, Vector2 } from "three";
 
 /** What a face is made of. The first three carry a painted stone texture, tinted by the colour of the face. */
-/** "room" glows at night: open shops and lamps. "sheet" lets light through, "tiles" are the red roof tiles of ordinary houses, "tilework" is painted ceramic, "house" is sawn stone that no lamp lights at night. */
-export type Skin = "ashlar" | "rough" | "rampart" | "trim" | "metal" | "glass" | "lit" | "room" | "sheet" | "tiles" | "tilework" | "gold" | "house";
+/** "room" glows at night: open shops and lamps. "sheet" lets light through, "tiles" are the red roof tiles of ordinary houses, "tilework" is painted ceramic, "house" is sawn stone that no lamp lights at night, "far" is a whole landmark seen from far away. */
+export type Skin = "ashlar" | "rough" | "rampart" | "trim" | "metal" | "glass" | "lit" | "room" | "sheet" | "tiles" | "tilework" | "gold" | "house" | "far";
 export type Rgb = readonly [number, number, number];
 /** A place on the plan of a landmark: metres along its front, and metres out from it. */
 export type Spot = readonly [along: number, out: number];

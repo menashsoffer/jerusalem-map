@@ -9,8 +9,8 @@ import { groundAt } from "./terrain";
  * It gives narrow streets their shade and walls their warm light at night without any extra lights.
  */
 export interface Surroundings {
-  /** `look: true` also reads the per-vertex "look" of small objects, see parts.ts. `grain` adds earth and grass detail up close. */
-  apply(material: MeshStandardMaterial, options?: { look?: boolean; grain?: boolean; wind?: Wind }): void;
+  /** `look: true` also reads the per-vertex "look" of small objects, see parts.ts. `grain` adds earth and grass detail up close. `lamplit` lets only the corners glow that say so, see joined.ts. */
+  apply(material: MeshStandardMaterial, options?: { look?: boolean; grain?: boolean; lamplit?: boolean; wind?: Wind }): void;
   /** Moves the wind on. Not called while movement is paused, so everything stands still. */
   blow(seconds: number): void;
   setNight(amount: number): void;
@@ -150,7 +150,7 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
     },
     setNight: (amount) => { uniforms.cityNight.value = amount; },
     blow: (seconds) => { uniforms.cityTime.value += seconds; },
-    apply: (material, { look = false, grain = false, wind } = {}) => {
+    apply: (material, { look = false, grain = false, lamplit = false, wind } = {}) => {
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms);
         shader.vertexShader = shader.vertexShader
@@ -205,6 +205,14 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
                 return mix(mix(n.x, n.y, f.x), mix(n.z, n.w, f.x), f.y); }`)
             .replace("#include <color_fragment>", "diffuseColor.rgb *= 0.72 + 0.24 * grit(vCity.xz * 0.35) + 0.2 * grit(vCity.xz * 1.9) + 0.18 * grit(vCity.xz * 9.0);");
         }
+        if (lamplit) {
+          shader.vertexShader = shader.vertexShader
+            .replace("#include <common>", "#include <common>\nattribute float lamplit; varying float vLamplit;")
+            .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLamplit = lamplit;");
+          shader.fragmentShader = shader.fragmentShader
+            .replace("#include <common>", "#include <common>\nvarying float vLamplit;")
+            .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vLamplit;");
+        }
         if (!look) return;
         shader.vertexShader = shader.vertexShader
           .replace("#include <color_vertex>", `
@@ -222,7 +230,7 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
           .replace("#include <roughnessmap_fragment>", "float roughnessFactor = 1.0 - vLook.y;")
           .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vColor.rgb * vLook.z * cityNight * 3.0;");
       };
-      material.customProgramCacheKey = () => `city ${look} ${grain} ${JSON.stringify(wind ?? null)}`;
+      material.customProgramCacheKey = () => `city ${look} ${grain} ${lamplit} ${JSON.stringify(wind ?? null)}`;
     },
   };
 }
