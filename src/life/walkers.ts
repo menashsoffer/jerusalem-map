@@ -65,8 +65,8 @@ export function touchesTrack({ x, z, turn, wide }: { x: number; z: number; turn:
 /** People on the pavements, in the pedestrian streets and on the crossings. Invented, for looks only. `crossed` receives the crossings in use. */
 export function createWalkers(city: City, { roofAt, isRoad, isAsphalt = isRoad, canCross }: Ground, crossed: Set<number>, amount: number): Walkers {
   const random = randomFrom("walkers"), paths: Path[] = [];
-  for (const { kind, width, line } of city.lines) {
-    if (kind === "walk") paths.push({ line, length: lengthOf(line), from: -width * 0.36, to: width * 0.36, isBusy: width > 5, crossing: null });
+  for (const { kind, width, line, isBusy = width > 5 } of city.lines) {
+    if (kind === "walk") paths.push({ line, length: lengthOf(line), from: -width * 0.36, to: width * 0.36, isBusy, crossing: null });
   }
   for (const { line, width, roadClass } of city.roads) {
     if (roadClass === "service" || roadClass === "living_street") continue;

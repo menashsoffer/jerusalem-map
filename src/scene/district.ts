@@ -21,6 +21,9 @@ import type { Surroundings } from "./surroundings";
 import { groundAt, terrainGeometry, terrainSize } from "./terrain";
 import { createTrees } from "./trees";
 import { createWalls } from "./walls";
+import { coveredUpTo, isInAlley } from "../oldcity/alleys";
+import { createAlleys, createDomes } from "../oldcity/layers";
+import { createDomeFinder } from "../oldcity/roofs";
 import { createWallThings } from "./wallThings";
 
 /** What all areas share, so that a second area costs no more pictures and no more shaders. */
@@ -88,6 +91,7 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
   let streets: readonly { mesh: Object3D; x: number; z: number; radius: number }[] = [];
   let scatters: readonly Scatter[] = [], wallThings: readonly Scatter[] = [], hasWallThings = true;
   /** Colours of the layer that is on, for buildings that come later. */
+  let domes: Object3D | null = null;
   let colours: ((index: number) => Rgb) | null = null;
 
   const createGround = (): Mesh => {
@@ -121,7 +125,10 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
     const buildings = createBuildings(city.buildings, groundFloor, facades, quality, isReplaced);
     standing = { buildings, landmarks };
     if (colours) paint(colours);
-    low.add(ground, buildings.group, landmarks.group);
+    yield;
+    domes = createDomes(city, isReplaced, plan.isStone, stones);
+    domes.visible = colours === null;
+    low.add(ground, buildings.group, landmarks.group, domes);
     stage = "standing";
   }
 
@@ -138,12 +145,12 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
     const paving = createStreets(paved, surroundings, quality);
     parts.push(paving);
     yield;
-    parts.push(createTracks(city, surroundings), createLightRail(city, surroundings), createWalls(city, facades.plain), createStreetPlates(city, floor, surroundings, quality));
+    parts.push(createTracks(city, surroundings), createLightRail(city, surroundings), createWalls(city, facades.plain, plan.alleys), createStreetPlates(city, floor, surroundings, quality), createAlleys(city, plan.alleys, stones, quality));
     yield;
-    const onWalls = createWallThings(city, floor, objects, quality, isReplaced);
+    const onWalls = createWallThings(city, floor, objects, quality, isReplaced, (x, z) => coveredUpTo(plan.alleys, x, z));
     yield;
     const others = [
-      ...createTrees(city, surroundings, quality, plan.cypresses), ...createProps({ ...city, street: { ...city.street, parked: freeParking(city, plan) } }, objects, quality), ...createRoofDetails(ordinary, objects, quality),
+      ...createTrees(city, surroundings, quality, plan.cypresses), ...createProps({ ...city, street: { ...city.street, parked: freeParking(city, plan), lamps: city.street.lamps.filter(({ x, z }) => !isInAlley(plan.alleys, x, z)) } }, objects, quality), ...createRoofDetails(ordinary, objects, quality, createDomeFinder()),
     ];
     yield;
     others.push(...createPavementLife(city, floor, (x, z) => isTaken(x, z) ?? platformAt(x, z), objects, quality));
@@ -170,6 +177,8 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
   };
   const paint = (colourOf: ((index: number) => Rgb) | null): void => {
     colours = colourOf;
+    // The colours of a layer lie on the flat roofs.
+    if (domes) domes.visible = colourOf === null;
     standing?.buildings.paint(colourOf);
     standing?.landmarks.paint(colourOf);
   };
@@ -186,7 +195,7 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
         [life, streets, scatters, wallThings, stage] = [null, [], [], [], "standing"];
       } else if (stage === "standing") {
         dispose(low, shared);
-        [standing, groundFloor, stage] = [null, null, "away"];
+        [standing, groundFloor, domes, stage] = [null, null, null, "away"];
       }
     },
     look: (eye, looking, reachShare) => {

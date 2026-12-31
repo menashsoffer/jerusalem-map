@@ -144,8 +144,10 @@ export function createStones(quality: "high" | "low", tiles: MeshStandardMateria
   ceramic.colorSpace = SRGBColorSpace;
   ceramic.anisotropy = anisotropy;
   ceramic.repeat.set(1 / TILEWORK_M, 1 / TILEWORK_M);
+  const ashlar = stone("ashlar"), house = ashlar.clone();
+  house.emissive.set(0);
   const materials: Record<Skin, MeshStandardMaterial> = {
-    ashlar: stone("ashlar"), rough: stone("rough"), rampart: stone("rampart"),
+    ashlar, house, rough: stone("rough"), rampart: stone("rampart"),
     // Dressed stone has no picture, so this brings it to the lightness of the painted stones.
     trim: new MeshStandardMaterial({ color: "#d6d3cc", vertexColors: true, roughness: 0.85, emissive: FLOODLIGHT, emissiveIntensity: 0 }),
     metal: new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),

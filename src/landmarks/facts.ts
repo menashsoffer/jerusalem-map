@@ -1,6 +1,6 @@
 import type { GateName } from "./oldCity";
 
-export type LandmarkName = "ymca" | "kingDavid" | "citadel" | "cityWall" | "market" | "holyTrinity" | "knesset" | "greatSynagogue" | "westernWall" | "templeMount" | "domeOfTheRock" | "alAqsa" | "holySepulchre" | "bethesda" | GateName;
+export type LandmarkName = "ymca" | "kingDavid" | "citadel" | "cityWall" | "market" | "holyTrinity" | "knesset" | "greatSynagogue" | "westernWall" | "templeMount" | "domeOfTheRock" | "alAqsa" | "holySepulchre" | "redeemer" | "hurva" | "bethesda" | GateName;
 export interface Fact { label: string; value: string; source: string }
 export interface LandmarkFacts {
   title: string;
@@ -10,10 +10,10 @@ export interface LandmarkFacts {
   estimated: string;
 }
 
-const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א";
+const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א", PARISH = "אתר הקהילה";
 
 /** Holy places show public facts only. Invented debts and complaints have no place beside them, not even as a demonstration. */
-export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "bethesda"]);
+export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda"]);
 
 /** Sources with addresses are in docs/landmarks.md. */
 export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
@@ -137,6 +137,26 @@ export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
     title: "בריכות בית חסדא",
     facts: [{ label: "עומק הבריכה הגדולה", value: "13 מ׳", source: WIKI }, { label: "מעליהן", value: "שרידי כנסייה ביזנטית", source: WIKI }],
     estimated: "קווי הקירות ממופים. הגובה שלהם הוא הערכה, והבור העמוק של הבריכות לא מצויר.",
+  },
+  hurva: {
+    title: "בית הכנסת החורבה",
+    facts: [
+      { label: "הבניין הקודם", value: "1864, נהרס ב־27 במאי 1948", source: WIKI },
+      { label: "נפתח מחדש", value: "15 במרץ 2010", source: WIKI },
+      { label: "אדריכל השחזור", value: "נחום מלצר", source: WIKI },
+      { label: "גובה", value: "24 מ׳ עד ראש הכיפה", source: WIKI },
+    ],
+    estimated: "קו המתאר ממופה. הצורה לפי שני תצלומים. רוחב הבניין, הטרסה, המגדלים והחלונות הם הערכה.",
+  },
+  redeemer: {
+    title: "כנסיית הגואל",
+    facts: [
+      { label: "נבנתה", value: "1893 עד 1898", source: PARISH },
+      { label: "נחנכה", value: "31 באוקטובר 1898", source: PARISH },
+      { label: "אדריכל", value: "פרידריך אדלר", source: PARISH },
+      { label: "גובה המגדל", value: "48 מ׳", source: "BibleWalks" },
+    ],
+    estimated: "קו המתאר ומקום המגדל ממופים. צורת המגדל לפי תצלום. כל שאר הגבהים, החלונות והכיפה הם הערכה.",
   },
   cityWall: {
     title: "חומות העיר העתיקה",

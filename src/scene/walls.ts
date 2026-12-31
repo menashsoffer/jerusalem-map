@@ -1,5 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, type MeshStandardMaterial } from "three";
 import type { City } from "../data/cityData";
+import { outsideAlleys, type Alley } from "../oldcity/alleys";
 import { densify } from "./streets";
 import { groundAt } from "./terrain";
 
@@ -7,7 +8,7 @@ import { groundAt } from "./terrain";
 const SIZES = { wall: { height: 1.7, thick: 0.35 }, fence: { height: 1.4, thick: 0.08 } };
 
 /** Garden walls and fences. The wall of the Old City is a landmark, see src/landmarks/oldCity.ts. */
-export function createWalls(city: City, stone: MeshStandardMaterial): Mesh {
+export function createWalls(city: City, stone: MeshStandardMaterial, alleys: readonly Alley[] = []): Mesh {
   const position: number[] = [], normal: number[] = [], uv: number[] = [];
   const block = (ax: number, az: number, bx: number, bz: number, half: number, bottomA: number, bottomB: number, topA: number, topB: number): void => {
     const dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz);
@@ -33,7 +34,7 @@ export function createWalls(city: City, stone: MeshStandardMaterial): Mesh {
       face([[p[0], bottom, p[1]], [q[0], bottom, q[1]], [q[0], top, q[1]], [p[0], top, p[1]]].reverse() as [number, number, number][], [(dx / length) * sign, 0, (dz / length) * sign], [0, half * 2, half * 2, 0]);
     }
   };
-  for (const { kind, line } of city.street.walls) {
+  for (const { kind, line } of city.street.walls.flatMap((wall) => (alleys.length > 0 ? outsideAlleys(wall.line, alleys).map((line) => ({ ...wall, line })) : wall))) {
     if (kind === "city_wall") continue;
     const { height, thick } = SIZES[kind], points = densify(line, 6);
     for (let i = 0; i + 3 < points.length; i += 2) {

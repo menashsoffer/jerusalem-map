@@ -54,7 +54,7 @@ export function hasAwning(city: City, { kind, isShut, luck, opening, x, z, turn,
 }
 
 /** Balconies and what people keep on them, air conditioners, window bars and awnings. Placed for looks. */
-export function createWallThings(city: City, { units, frontages, stretches }: GroundFloor, material: MeshStandardMaterial, quality: "high" | "low", isReplaced: (index: number) => boolean = () => false): readonly Scatter[] {
+export function createWallThings(city: City, { units, frontages, stretches }: GroundFloor, material: MeshStandardMaterial, quality: "high" | "low", isReplaced: (index: number) => boolean = () => false, marketAt: (x: number, z: number) => number = () => 0): readonly Scatter[] {
   const placed: Partial<Record<WallModel, Placement[]>> = {};
   const put = (model: WallModel, place: Placement): void => { (placed[model] ??= []).push(place); };
   city.buildings.forEach((building, index) => {
@@ -69,6 +69,8 @@ export function createWallThings(city: City, { units, frontages, stretches }: Gr
       const row = stretches[index].get(wall), middle = Math.hypot(x - building.ring[wall * 2], z - building.ring[wall * 2 + 1]);
       const from = row?.find((stretch) => middle < stretch.to)?.windowsFrom ?? building.ground;
       if (y < from - 0.1 || clear < -0.7) return;
+      // The shops of a market street cover the wall up to their signs, or up to the roof of the street.
+      if (clear < marketAt(before.x, before.z)) return;
       if (balconyAt(kind, bay)) {
         if (clear < 2.4) return;
         const isClosed = luck < closedShare;
@@ -87,7 +89,7 @@ export function createWallThings(city: City, { units, frontages, stretches }: Gr
     const { kind, x, z, turn, opening, wide, luck, building } = unit;
     const colours = randomFrom(`awning ${building}`), own = AWNINGS[Math.floor(colours() * AWNINGS.length)];
     if (kind === "hall") { put("lamp", { x, z, turn, y: opening + 0.27 }); continue; }
-    if (!hasAwning(city, unit)) continue;
+    if (!hasAwning(city, unit) || marketAt(x + Math.cos(turn), z + Math.sin(turn)) > 0) continue;
     const colour = luck < 0.4 ? own : AWNINGS[Math.floor(luck * 131) % AWNINGS.length], model = luck * 10 % 1 < 0.45 ? "striped" : "awning";
     for (let along = -wide / 2 + AWNING_M / 2; along < wide / 2; along += AWNING_M) put(model, { x: x - Math.sin(turn) * along, z: z + Math.cos(turn) * along, y: opening - 0.2, turn, colour });
   }

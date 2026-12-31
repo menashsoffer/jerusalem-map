@@ -35,6 +35,8 @@ export interface StreetLine {
   width: number;
   line: Float32Array;
   name: string | null;
+  /** Whether many people walk here. Left out, the width tells. */
+  isBusy?: boolean;
 }
 
 export interface GroundArea {

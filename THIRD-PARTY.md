@@ -64,6 +64,11 @@ Reference only. Nothing of them is in the page.
 | [Domes of the Church of the Holy Sepulchre, 2012](https://commons.wikimedia.org/wiki/File:Domes_of_the_Church_of_the_Holy_Sepulchre.jpg) | israeltourism | CC BY-SA 2.0 |
 | [Golden Gate, 2016](https://commons.wikimedia.org/wiki/File:East_Gate_Jerusalem_or_Golden_Gate.jpg) | Thomasccnawiki | CC BY-SA 4.0 |
 | [Lions' Gate](https://commons.wikimedia.org/wiki/File:Jerusalem,_lions_gate.jpg) | Eitan Ferman | CC BY-SA 3.0 |
+| [Rooftops of Old Jerusalem, 2011](https://commons.wikimedia.org/wiki/File:Jerusalem_Rooftops_of_Old_Jerusalem_(6035790503).jpg) | brionv | CC BY-SA 2.0 |
+| [Old City of Jerusalem, 2017](https://commons.wikimedia.org/wiki/File:Old_City_of_Jerusalem_in_2017s.jpg) | Yazan Jwailes | CC BY-SA 4.0 |
+| [Shops in El-Wad street, 2008](https://commons.wikimedia.org/wiki/File:Jerusalem_market.jpg) | Kriplozoik | Public domain |
+| [Hurva Synagogue, 2010](https://commons.wikimedia.org/wiki/File:Hahurva_Mertz_2010.jpg) | Ranbar | CC BY-SA 3.0 |
+| [Hurva Synagogue, 2018](https://commons.wikimedia.org/wiki/File:Hurva_Synagogue_01.jpg) | Immanuel Giel | CC BY-SA 4.0 |
 
 ## EZ-Tree licence
 
