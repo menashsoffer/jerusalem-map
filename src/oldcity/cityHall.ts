@@ -1,20 +1,15 @@
 import type { Opening, Rgb, Shape, Skin, Spot } from "./shapeList";
 
 // The main Jerusalem City Hall on Safra Square. Personal map of Menash, not a municipal site: no emblem and no lettering.
-// Axes: the plan is turned. "Along" runs along the facade, roughly east. "Out" runs roughly south.
-// The plaza front is at out 32.7 to 34, the north side at out 0. Zero is the plaza level.
-// In the east the ground is about 4 m lower, so the walls start at -5 m.
-//
-// Sources, read on 2026-12-31:
-//   Six storeys, architects Jack Diamond and Kolker, Kolker, Epstein, opened 1993: English Wikipedia, "Safra Square".
-//   Outline from OpenStreetMap, as given in the task check.
-//   Heights are estimates from photographs, as given in the task: wall 17.5 m, the two towers 22.5 m, the metal canopy 19.5 m.
-//   No written height was found. The north drum around (50, 9) with radius about 8 m is an estimate from an aerial photograph.
-//   Bay width 7.4 m, ground openings 5 m by 6 m, and paired windows 2.2 m by 8.2 m are from the task. Stripe and balcony sizes are estimates, not verified.
-// Looked at, not copied: "117876 safra square jerusalem city hall jerusalem PikiWiki Israel.jpg" (Baruch Niv, CC BY 2.5),
-// "Jerusalem, Kikar Safra, City hall 01.jpg" (Daniel Baránek, CC BY-SA 3.0),
-// "City Hall Jerusalem IMG 9805.jpg" (CC BY-SA 4.0),
-// "WikiAir IL-13-06 024 - Jerusalem.JPG" (Neukoln, CC BY-SA 3.0), on Wikimedia Commons.
+// Axes: along runs along the facade, roughly east; out runs roughly south. Plaza front is out 32.7 to 34, north side out 0.
+// Zero is the plaza level. In the east the ground is about 4 m lower, so the walls start at -5 m.
+// Sources, read on 2026-12-31: six storeys, Jack Diamond and Kolker, Kolker, Epstein, opened 1993, English Wikipedia, "Safra Square".
+// Outline from OpenStreetMap, as given in the task check. Heights are estimates from photographs: wall 17.5 m, towers 22.5 m, canopy 19.5 m.
+// No written height was found. The north drum around (50, 9), radius about 8 m, is an estimate from an aerial photograph.
+// Bay width 7.4 m, ground openings 5 m by 6 m, and paired windows 2.2 m by 8.2 m are from the task. Stripe and balcony sizes are estimates, not verified.
+// Looked at, not copied, on Wikimedia Commons: "117876 safra square jerusalem city hall jerusalem PikiWiki Israel.jpg" (Baruch Niv, CC BY 2.5),
+// "Jerusalem, Kikar Safra, City hall 01.jpg" (Daniel Baránek, CC BY-SA 3.0), "City Hall Jerusalem IMG 9805.jpg" (CC BY-SA 4.0),
+// "WikiAir IL-13-06 024 - Jerusalem.JPG" (Neukoln, CC BY-SA 3.0).
 
 /** Metres from the plaza to the top of the towers. Estimate from photographs. */
 export const CITY_HALL_TOP_M = 22.5;
@@ -45,10 +40,7 @@ const ROLES: readonly Role[] = [
 const lengthOf = (from: Spot, to: Spot): number => Math.hypot(to[0] - from[0], to[1] - from[1]);
 
 const signedArea = (ring: readonly Spot[]): number =>
-  ring.reduce((sum, [along, out], i) => {
-    const [nextAlong, nextOut] = ring[(i + 1) % ring.length];
-    return sum + along * nextOut - nextAlong * out;
-  }, 0);
+  ring.reduce((sum, [along, out], i) => sum + along * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * out, 0);
 
 /** Outward point from the outline winding. A positive signed area is counter-clockwise, so the outside is to the right. */
 const outward = (from: Spot, to: Spot, ring: readonly Spot[] = OUTLINE): Spot => {
@@ -65,7 +57,7 @@ const bayOpenings = (length: number, bays: number): Opening[] => {
   const openings: Opening[] = [];
   for (let i = 0; i < bays; i++) {
     const mid = ((i + 0.5) * length) / bays;
-    openings.push({ at: mid, sill: 0.08, wide: 5, tall: 6, head: "flat", fill: "dark", deep: 0.28 });
+    openings.push({ at: mid, sill: 0.08, wide: 5, tall: 6, head: "flat", fill: "none", deep: 0.42 });
     for (const shift of [-1.35, 1.35]) openings.push({ at: mid + shift, sill: 6.55, wide: 2.2, tall: 8.2, head: "flat", fill: "window", deep: 0.22, hasSill: true });
   }
   return openings;
@@ -89,7 +81,7 @@ const entranceOpenings = (length: number, central: boolean): Opening[] => {
     at: length / 2, sill, wide: Math.min(2.2, length - 0.45), tall: 2.2, head: "flat" as const, fill: "window" as const, deep: 0.55, hasSill: true,
   }));
   if (!central || length < 1.5) return windows;
-  return [{ at: length / 2, sill: 0.08, wide: length - 0.4, tall: Math.min(8.4, TERRACE - 0.4), head: "flat", fill: "dark", deep: 0.55 }, ...windows];
+  return [{ at: length / 2, sill: 0.08, wide: Math.min(3.2, length - 0.4), tall: Math.min(8.4, TERRACE - 0.4), head: "flat", fill: "dark", deep: 0.55 }, ...windows];
 };
 
 const openingsFor = (role: Role, from: Spot, to: Spot, high: boolean): Opening[] => {
@@ -97,7 +89,7 @@ const openingsFor = (role: Role, from: Spot, to: Spot, high: boolean): Opening[]
   if (role === "westBay") return bayOpenings(length, 5);
   if (role === "eastBay") return bayOpenings(length, 2);
   if (role === "eastTower" || role === "westTower") return towerOpenings(length);
-  if (role === "entrance") return entranceOpenings(length, from[0] === 45.2 && to[0] === 43.4);
+  if (role === "entrance") return entranceOpenings(length, from[0] === 43.4 && to[0] === 40.1);
   if (role === "north") return pairsOn(length, 6.55, high ? [[41, 59]] : [[42, 58]]);
   if (role === "eastSide" || role === "westSide") return pairsOn(length, 6.55);
   if (length > 2.4) return [{ at: length / 2, sill: 8.4, wide: Math.min(1.2, length - 0.5), tall: 2.4, head: "flat", fill: "window", deep: 0.2 }];
@@ -134,16 +126,15 @@ const isEar = (ring: readonly Spot[], i: number): boolean => {
 };
 
 const roofFaces = (ring: readonly Spot[], up: number, tint: Rgb, skin: Skin = "trim"): Shape[] => {
-  const left = [...ring], faces: Shape[] = [];
-  let guard = 0;
-  while (left.length > 3 && guard++ < 80) {
+  const left = [...ring], faces: Shape[] = [], tri = (a: Spot, b: Spot, c: Spot): Shape =>
+    ({ kind: "face", skin, tint, corners: [[a[0], up, a[1]], [b[0], up, b[1]], [c[0], up, c[1]]], facing: [0, 1, 0] });
+  for (let guard = 0; left.length > 3 && guard < 80; guard++) {
     const ear = left.findIndex((_, i) => isEar(left, i));
     if (ear < 0) break;
-    const a = left[(ear + left.length - 1) % left.length], b = left[ear], c = left[(ear + 1) % left.length];
-    faces.push({ kind: "face", skin, tint, corners: [[a[0], up, a[1]], [b[0], up, b[1]], [c[0], up, c[1]]], facing: [0, 1, 0] });
+    faces.push(tri(left[(ear + left.length - 1) % left.length], left[ear], left[(ear + 1) % left.length]));
     left.splice(ear, 1);
   }
-  if (left.length === 3) faces.push({ kind: "face", skin, tint, corners: [[left[0][0], up, left[0][1]], [left[1][0], up, left[1][1]], [left[2][0], up, left[2][1]]], facing: [0, 1, 0] });
+  if (left.length === 3) faces.push(tri(left[0], left[1], left[2]));
   return faces;
 };
 
@@ -156,7 +147,6 @@ const stripePiece = (from: Spot, to: Spot, up: number, a0: number, a1: number): 
   return { kind: "face", skin: "ashlar", tint: PINK, corners: [[s0[0], up, s0[1]], [s1[0], up, s1[1]], [s1[0], up + 0.28, s1[1]], [s0[0], up + 0.28, s0[1]]], facing: [nx, 0, ny] };
 };
 
-/** Pink stripes on the stone, split so they stop at each ground opening. */
 const stripesOn = (from: Spot, to: Spot, openings: readonly Opening[]): Shape[] => {
   const length = lengthOf(from, to), shapes: Shape[] = [];
   for (const up of STRIPES) {
@@ -173,11 +163,10 @@ const stripesOn = (from: Spot, to: Spot, openings: readonly Opening[]): Shape[] 
   return shapes;
 };
 
-/** Continuous metal bars across a ground opening, set into the reveal. */
 const grating = (from: Spot, to: Spot, opening: Opening): Shape[] => {
   const length = lengthOf(from, to), da = (to[0] - from[0]) / length, dout = (to[1] - from[1]) / length;
   const outer = outward(from, to), mid: Spot = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-  const nx = outer[0] - mid[0], ny = outer[1] - mid[1], size = Math.hypot(nx, ny) || 1, pad = -0.34;
+  const nx = outer[0] - mid[0], ny = outer[1] - mid[1], size = Math.hypot(nx, ny) || 1, pad = -0.16;
   const bars: Shape[] = [];
   const bar = (at: number, sill: number, wide: number, tall: number): void => {
     const a = from[0] + da * at + (nx / size) * pad, o = from[1] + dout * at + (ny / size) * pad;
@@ -196,7 +185,7 @@ const grating = (from: Spot, to: Spot, opening: Opening): Shape[] => {
     bars.push({
       kind: "face", skin: "metal", tint: IRON,
       corners: [[innerA, sill, innerO], [wallA, sill, wallO], [wallA, sill + tall, wallO], [innerA, sill + tall, innerO]],
-      facing: [da * side, 0, dout * side],
+      facing: [-da * side, 0, -dout * side],
     });
   }
   return bars;
@@ -210,13 +199,22 @@ const onWall = (from: Spot, to: Spot, along: number): Spot => {
 const balcony = (from: Spot, to: Spot, along: number, up: number): Shape[] => {
   const back = onWall(from, to, along), outer = outward(from, to);
   const nx = outer[0] - (from[0] + to[0]) / 2, ny = outer[1] - (from[1] + to[1]) / 2, size = Math.hypot(nx, ny) || 1;
-  const length = lengthOf(from, to), da = (to[0] - from[0]) / length, dout = (to[1] - from[1]) / length, half = 1.45, reach = 1.15;
+  const length = lengthOf(from, to), da = (to[0] - from[0]) / length, dout = (to[1] - from[1]) / length, reach = 1.15;
+  const half = Math.min(1.45, along - Math.min(from[0], to[0]) - 0.08, Math.max(from[0], to[0]) - along - 0.08);
   const corner = (side: number, out: number): readonly [number, number, number] => [
     back[0] + da * side * half + (nx / size) * out, up, back[1] + dout * side * half + (ny / size) * out,
   ];
-  const inner = -0.06;
+  const inner = -0.06, low = up - 0.14;
+  const down = (side: number, out: number): readonly [number, number, number] => { const [a, , o] = corner(side, out); return [a, low, o]; };
+  const edge = (side: number): Shape => ({
+    kind: "face", skin: "trim", tint: TRIM, facing: [da * side, 0, dout * side],
+    corners: [corner(side, inner), corner(side, reach), down(side, reach), down(side, inner)],
+  });
   return [
     { kind: "face", skin: "trim", tint: TRIM, corners: [corner(-1, inner), corner(1, inner), corner(1, reach), corner(-1, reach)], facing: [0, 1, 0] },
+    { kind: "face", skin: "trim", tint: TRIM, corners: [down(-1, inner), down(-1, reach), down(1, reach), down(1, inner)], facing: [0, -1, 0] },
+    { kind: "face", skin: "trim", tint: TRIM, corners: [corner(-1, reach), corner(1, reach), down(1, reach), down(-1, reach)], facing: [nx, 0, ny] },
+    edge(-1), edge(1),
     { kind: "face", skin: "metal", tint: IRON, corners: [corner(-1, reach), corner(1, reach), [corner(1, reach)[0], up + 1.02, corner(1, reach)[2]], [corner(-1, reach)[0], up + 1.02, corner(-1, reach)[2]]], facing: [nx, 0, ny] },
   ];
 };
@@ -239,7 +237,11 @@ const canopy = (high: boolean, roof: readonly Spot[]): Shape[] => {
   const stepAlong = high ? 2.2 : 4.4, stepOut = high ? 0.7 : 1.3;
   const bar = (along: readonly [number, number], out: readonly [number, number]): void => {
     if (along[1] - along[0] < 0.05 || out[1] - out[0] < 0.05) return;
-    shapes.push({ kind: "box", skin: "metal", tint: METAL, along, out, bottom: CANOPY - 0.12, top: CANOPY });
+    shapes.push(
+      { kind: "box", skin: "metal", tint: METAL, along, out, bottom: CANOPY - 0.12, top: CANOPY },
+      { kind: "face", skin: "metal", tint: METAL, corners: [[along[0], CANOPY - 0.12, out[0]], [along[1], CANOPY - 0.12, out[0]], [along[1], CANOPY - 0.12, out[1]], [along[0], CANOPY - 0.12, out[1]]], facing: [0, -1, 0] },
+      { kind: "face", skin: "metal", tint: METAL, corners: [[along[0], CANOPY - 0.01, out[0]], [along[0], CANOPY - 0.01, out[1]], [along[1], CANOPY - 0.01, out[1]], [along[1], CANOPY - 0.01, out[0]]], facing: [0, 1, 0] },
+    );
   };
   for (const [a0, a1] of spans) {
     const columns = [a0 + 1.4, (a0 + a1) / 2, a1 - 1.4];
@@ -249,7 +251,11 @@ const canopy = (high: boolean, roof: readonly Spot[]): Shape[] => {
     for (let out = rear; out + 0.1 <= 36.5 + 1e-6; out += stepOut) bar([a0, a1], [out, out + 0.1]);
     bar([a0, a1], [36.4, 36.5]);
     for (const along of columns) {
-      shapes.push({ kind: "box", skin: "metal", tint: METAL, along: [along - 0.07, along + 0.07], out: [rear - 0.07, rear + 0.07], bottom: WALL, top: CANOPY - 0.12 });
+      const post: readonly [number, number] = [along - 0.07, along + 0.07], stand: readonly [number, number] = [rear - 0.07, rear + 0.07];
+      shapes.push(
+        { kind: "box", skin: "metal", tint: METAL, along: post, out: stand, bottom: WALL, top: CANOPY - 0.12 },
+        { kind: "face", skin: "metal", tint: METAL, corners: [[post[0], WALL, stand[0]], [post[1], WALL, stand[0]], [post[1], WALL, stand[1]], [post[0], WALL, stand[1]]], facing: [0, -1, 0] },
+      );
     }
   }
   return shapes;
@@ -292,15 +298,10 @@ export const buildCityHall = (detail: "low" | "high"): Shape[] => {
     if (lengthOf(from, to) >= 0.05) shapes.push(wall("glass", GLASS, from, to, TERRACE - 0.05, WALL, [], glass));
   });
   shapes.push(...roofFaces(OUTLINE, TERRACE, TRIM), ...roofFaces(glass, WALL, TRIM));
-  shapes.push(
-    wall("ashlar", CREAM, [33.6, 32.7], [37.3, 32.2], WALL - 0.05, TOWER, [], [[33.6, 32.7], [37.3, 32.2], [37.3, 34.8], [33.6, 34.8]]),
-    wall("ashlar", CREAM, [49.5, 32.4], [54.4, 34], WALL - 0.05, TOWER, [], [[49.5, 32.4], [54.4, 34], [54.4, 35.7], [49.5, 35.6]]),
-    ...roofFaces([[33.6, 32.7], [37.3, 32.2], [37.3, 34.8], [33.6, 34.8]], TOWER, CREAM, "ashlar"),
-    ...roofFaces([[49.5, 32.4], [54.4, 34], [54.4, 35.7], [49.5, 35.6]], TOWER, CREAM, "ashlar"),
-  );
-  for (const [from, to, along] of [
-    [[43.4, 33.7], [40.1, 32.2], 41.2], [[45.2, 33.8], [43.4, 33.7], 44.3], [[47.8, 32.5], [45.2, 33.8], 47.4],
-  ] as const) shapes.push(...balcony(from, to, along, 9.15), ...balcony(from, to, along, 12.05));
+  const westTower: Spot[] = [[33.6, 32.7], [37.3, 32.2], [37.3, 34.8], [33.6, 34.8]], eastTower: Spot[] = [[49.5, 32.4], [54.4, 34], [54.4, 35.7], [49.5, 35.6]];
+  shapes.push(wall("ashlar", CREAM, westTower[0], westTower[1], WALL - 0.05, TOWER, [], westTower), wall("ashlar", CREAM, eastTower[0], eastTower[1], WALL - 0.05, TOWER, [], eastTower), ...roofFaces(westTower, TOWER, CREAM, "ashlar"), ...roofFaces(eastTower, TOWER, CREAM, "ashlar"));
+  for (const [from, to, along] of [[[43.4, 33.7], [40.1, 32.2], 41.2], [[45.2, 33.8], [43.4, 33.7], 44.3], [[47.8, 32.5], [45.2, 33.8], 47.4]] as const)
+    shapes.push(...balcony(from, to, along, 9.15), ...balcony(from, to, along, 12.05));
   shapes.push(...drum(high), ...canopy(high, glass));
   return shapes;
 };
