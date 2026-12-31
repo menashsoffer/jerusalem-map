@@ -176,8 +176,8 @@ const grating = (from: Spot, to: Spot, opening: Opening): Shape[] => {
       facing: [nx, 0, ny],
     });
   };
-  for (const shift of [-1.8, -0.9, 0, 0.9, 1.8]) bar(opening.at + shift, opening.sill + 0.12, 0.08, opening.tall - 0.24);
-  for (const up of [1.3, 2.7, 4.1, 5.4]) bar(opening.at, opening.sill + up, opening.wide, 0.08);
+  for (const shift of [-1.75, -1.05, -0.35, 0.35, 1.05, 1.75]) bar(opening.at + shift, opening.sill + 0.12, 0.08, opening.tall - 0.24);
+  for (const up of [1.46, 2.46, 3.46, 4.46]) bar(opening.at, opening.sill + up, opening.wide, 0.08);
   for (const side of [-1, 1]) {
     const at = opening.at + side * opening.wide / 2, sill = opening.sill + 0.12, tall = opening.tall - 0.24;
     const innerA = from[0] + da * at + (nx / size) * pad, innerO = from[1] + dout * at + (ny / size) * pad;
