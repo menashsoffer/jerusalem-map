@@ -14,7 +14,7 @@ export interface Sheet {
 }
 
 export function newSheet(size: number, widthM: number, heightM: number): Sheet {
-  const sheet = { colour: newContext(size), glow: newContext(size), relief: newContext(size), glass: newContext(size), toX: size / widthM, toY: size / heightM, size };
+  const sheet = { colour: newContext(size), glow: newContext(size), relief: newContext(size, size, true), glass: newContext(size), toX: size / widthM, toY: size / heightM, size };
   for (const [context, fill] of [[sheet.glow, "#000"], [sheet.relief, "#808080"], [sheet.glass, "rgb(0,235,0)"]] as const) {
     context.fillStyle = fill;
     context.fillRect(0, 0, size, size);

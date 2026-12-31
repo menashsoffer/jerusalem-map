@@ -20,7 +20,7 @@ const read = (name: string): unknown => JSON.parse(files[`../../public/data/${na
 const areaOf = (folder: string): ReturnType<typeof parseCity> =>
   parseCity({ ...Object.fromEntries(["base", "buildings", "lines", "areas", "edges", "street"].map((name) => [name, read(folder + name)])), trees: read("trees") } as unknown as Parameters<typeof parseCity>[0]);
 
-const renderer = { shadowMap: {}, capabilities: { getMaxAnisotropy: () => 1 } } as unknown as WebGLRenderer;
+const renderer = { shadowMap: {}, debug: {}, capabilities: { getMaxAnisotropy: () => 1 } } as unknown as WebGLRenderer;
 const center = areaOf(""), oldCity = areaOf("old-city/");
 let world: World;
 
@@ -39,6 +39,35 @@ const meshes = (root: Object3D): Mesh[] => { const all: Mesh[] = []; root.traver
 
 // Building a whole area takes seconds on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
+
+describe("the opening", () => {
+  it("has the houses before the first picture and builds the rest between pictures", () => {
+    vi.stubGlobal("document", { createElement: fakeCanvas });
+    const fresh = createWorld(center, renderer, "low"), own = fresh.scene.children[fresh.scene.children.length - 1];
+    const before = meshes(own).length;
+    expect(before).toBeGreaterThan(5);
+    expect(fresh.pickBuilding(new Raycaster(new Vector3(center.buildings[500].centre.x, 1200, center.buildings[500].centre.z), new Vector3(0, -1, 0)))).toBe(500);
+    fresh.camera.position.copy(IN_CENTRE).add(new Vector3(0, 60, 40));
+    expect(fresh.isBuilding()).toBe(true);
+    let pictures = 0;
+    const lifeOf = (): Object3D | undefined => meshes(own).find((mesh) => mesh instanceof InstancedMesh && mesh.castShadow && mesh.parent !== own.children[1])?.parent ?? undefined;
+    let hasShadows = false;
+    while (fresh.isBuilding() && pictures < 200) {
+      renderer.shadowMap.needsUpdate = false;
+      fresh.tick(0, IN_CENTRE);
+      pictures++;
+      if (pictures === 1) expect(meshes(own).length).toBe(before);
+      if (renderer.shadowMap.needsUpdate && lifeOf()?.visible) hasShadows = true;
+    }
+    // The posts of the traffic lights appear with cars and people, so their shadows have to be drawn again then.
+    expect(hasShadows).toBe(true);
+    // One piece for each picture at the most, and then the traffic that is played before anyone sees it.
+    expect(pictures).toBeGreaterThan(10);
+    expect(pictures).toBeLessThan(200);
+    expect(meshes(own).length).toBeGreaterThan(before + 20);
+    expect(meshes(own).filter((mesh) => mesh instanceof InstancedMesh && mesh.parent?.visible).length).toBeGreaterThan(10);
+  });
+});
 
 describe("a map of two areas", () => {
   beforeAll(() => {

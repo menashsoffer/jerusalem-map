@@ -56,19 +56,26 @@ function rasteriseHeights(buildings: City["buildings"], { minX, minZ, cell, cols
 }
 
 function openSky(heights: Float32Array, { cols, rows, cell }: Grid, { left, right, top, bottom }: Window): Float32Array {
-  const rays = Array.from({ length: DIRECTIONS }, (_, i) => {
-    const angle = (i / DIRECTIONS) * Math.PI * 2;
-    return REACHES_M.map((reach) => ({ dx: Math.round((Math.cos(angle) * reach) / cell), dz: Math.round((Math.sin(angle) * reach) / cell), reach }));
-  });
+  // Runs over a million cells before the first picture, so the steps lie in plain lists: for each direction one step for each reach.
+  const reaches = REACHES_M.length, stepX = new Int32Array(DIRECTIONS * reaches), stepZ = new Int32Array(DIRECTIONS * reaches), stepAt = new Int32Array(DIRECTIONS * reaches);
+  for (let i = 0; i < stepX.length; i++) {
+    const angle = (Math.floor(i / reaches) / DIRECTIONS) * Math.PI * 2, reach = REACHES_M[i % reaches];
+    stepX[i] = Math.round((Math.cos(angle) * reach) / cell);
+    stepZ[i] = Math.round((Math.sin(angle) * reach) / cell);
+    stepAt[i] = stepZ[i] * cols + stepX[i];
+  }
+  const edge = Math.ceil(REACHES_M[reaches - 1] / cell);
   const open = new Float32Array((right - left) * (bottom - top));
   for (let row = top, at = 0; row < bottom; row++) {
     for (let column = left; column < right; column++, at++) {
+      const cellAt = row * cols + column, isInner = column >= edge && column < cols - edge && row >= edge && row < rows - edge;
       let sum = 0;
-      for (const ray of rays) {
+      for (let i = 0; i < stepAt.length;) {
         let steepest = 0;
-        for (const { dx, dz, reach } of ray) {
-          const x = column + dx, z = row + dz;
-          if (x >= 0 && z >= 0 && x < cols && z < rows) steepest = Math.max(steepest, heights[z * cols + x] / reach);
+        for (let k = 0; k < reaches; k++, i++) {
+          if (!isInner) { const x = column + stepX[i], z = row + stepZ[i]; if (x < 0 || z < 0 || x >= cols || z >= rows) continue; }
+          const steep = heights[cellAt + stepAt[i]] / REACHES_M[k];
+          if (steep > steepest) steepest = steep;
         }
         sum += 1 / (1 + steepest * steepest);
       }

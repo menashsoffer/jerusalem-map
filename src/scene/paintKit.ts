@@ -3,11 +3,12 @@ import { randomFrom } from "../data/random";
 
 export type Paint = (context: CanvasRenderingContext2D, size: number, random: () => number) => void;
 
-export function newContext(width: number, height = width): CanvasRenderingContext2D {
+/** `isRead`: its pixels are read back later, which is slow from a canvas on the graphics card. */
+export function newContext(width: number, height = width, isRead = false): CanvasRenderingContext2D {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d", { willReadFrequently: isRead });
   if (!context) throw new Error("Canvas drawing is not available");
   return context;
 }

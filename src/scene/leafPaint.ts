@@ -49,7 +49,7 @@ const blades: Pencil = (context, size, random) => {
 const PENCILS: Record<LeafKind, Pencil> = { broad: strewn(210, 0.047, 0.03), small: strewn(330, 0.038, 0.013), needles: tufts(16, 0.17, 0.012), scales: tufts(26, 0.1, 0.022), frond: blades };
 
 export function leafTexture(kind: LeafKind): DataTexture {
-  const size = 128, context = newContext(size);
+  const size = 128, context = newContext(size, size, true);
   PENCILS[kind](context, size, randomFrom(`leaves ${kind}`));
   const { data } = context.getImageData(0, 0, size, size);
   // Clear texels keep a leaf colour, or dark rims would show when the picture is made smaller.
