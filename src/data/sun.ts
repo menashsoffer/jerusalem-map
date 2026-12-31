@@ -83,6 +83,7 @@ const jerusalemOffsetMin = (ms: number): number => {
 };
 /** Sunrise and sunset of the day in Jerusalem that this moment belongs to. */
 export const sunTimes = (ms: number): { rise: number; set: number } => {
+  if (!Number.isFinite(ms)) return { rise: Number.NaN, set: Number.NaN };
   const offset = jerusalemOffsetMin(ms), midnight = Math.floor((ms + offset * 60_000) / DAY_MS) * DAY_MS - offset * 60_000;
   const noon = midnight + DAY_MS / 2, days = toDays(noon);
   const transit = solarTransit(Math.round(days - (0.0009 + LW / (2 * Math.PI))) + (0.0009 + LW / (2 * Math.PI)));
