@@ -1,8 +1,8 @@
 import { BufferGeometry, Float32BufferAttribute, ShapeUtils, Vector2 } from "three";
 
 /** What a face is made of. The first three carry a painted stone texture, tinted by the colour of the face. */
-/** "room" glows at night: open shops and lamps. "sheet" lets light through, "tiles" are the red roof tiles of ordinary houses, "tilework" is painted ceramic. */
-export type Skin = "ashlar" | "rough" | "rampart" | "trim" | "metal" | "glass" | "lit" | "room" | "sheet" | "tiles" | "tilework" | "gold";
+/** "room" glows at night: open shops and lamps. "sheet" lets light through, "tiles" are the red roof tiles of ordinary houses, "tilework" is painted ceramic, "house" is sawn stone that no lamp lights at night. */
+export type Skin = "ashlar" | "rough" | "rampart" | "trim" | "metal" | "glass" | "lit" | "room" | "sheet" | "tiles" | "tilework" | "gold" | "house";
 export type Rgb = readonly [number, number, number];
 /** A place on the plan of a landmark: metres along its front, and metres out from it. */
 export type Spot = readonly [along: number, out: number];
@@ -228,13 +228,13 @@ export class Mason {
     this.turned(skin, tint, middle, normalRows, this.steps * 3);
   }
 
-  /** The upper side of a barrel vault between two spots, `half` wide to each side. */
-  vault(skin: Skin, tint: Rgb, from: Spot, to: Spot, half: number, spring: number, rise: number): void {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1, side: Spot = [-(to[1] - from[1]) / length, (to[0] - from[0]) / length], count = this.steps;
+  /** The upper side of a barrel vault between two spots, `half` wide to each side, or the side that one sees from below. */
+  vault(skin: Skin, tint: Rgb, from: Spot, to: Spot, half: number, spring: number, rise: number, isUnder = false): void {
+    const face = isUnder ? -1 : 1, length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1, side: Spot = [-(to[1] - from[1]) / length, (to[0] - from[0]) / length], count = this.steps;
     const radius = (half * half + rise * rise) / (2 * rise), reach = Math.asin(Math.min(1, half / radius));
     const bow = (i: number): { across: number; up: number; lit: Point } => {
       const angle = -reach + (i / count) * reach * 2;
-      return { across: Math.sin(angle) * radius, up: spring + rise - radius * (1 - Math.cos(angle)), lit: [side[0] * Math.sin(angle), Math.cos(angle), side[1] * Math.sin(angle)] };
+      return { across: Math.sin(angle) * radius, up: spring + rise - radius * (1 - Math.cos(angle)), lit: [side[0] * Math.sin(angle) * face, Math.cos(angle) * face, side[1] * Math.sin(angle) * face] };
     };
     for (let i = 0; i < count; i++) {
       const [a, b] = [bow(i), bow(i + 1)], at = (end: Spot, { across, up }: { across: number; up: number }): Point => [end[0] + side[0] * across, up, end[1] + side[1] * across];

@@ -1,5 +1,5 @@
 import type { MeshStandardMaterial } from "three";
-import type { City } from "../data/cityData";
+import type { Building, City } from "../data/cityData";
 import { isInside } from "../data/geometry";
 import { randomFrom } from "../data/random";
 import { Model } from "./parts";
@@ -15,18 +15,21 @@ const stairHead = () => new Model().box(0, 0, 0, 1, 2.4, 1, { colour: "#ddd3bd",
 const coolers = () => new Model().box(0, 0.15, 0, 0.9, 1, 1, { colour: "#d6d7d3", shine: 0.35 }).box(0, 1.15, 0, 0.7, 0.05, 0.7, { colour: "#3c4145" }).build();
 const antenna = () => new Model().pole(0, 0, 0, 2.6, 0.03, 0.02, STEEL, 5).box(0, 2.2, 0, 1.1, 0.03, 0.03, STEEL).box(0.3, 2.2, 0, 0.03, 0.03, 0.6, STEEL).box(-0.1, 2.2, 0, 0.03, 0.03, 0.8, STEEL).build();
 
+/** Half the diagonal of what stands on a roof, in metres. */
+const ROOM = { stairHead: 2.5, machine: 1.4 };
+
 /** Water heaters, stair heads and machines on flat roofs: the first thing one notices from above. Placed for looks. */
-export function createRoofDetails(city: City, material: MeshStandardMaterial, quality: "high" | "low"): readonly Scatter[] {
+export function createRoofDetails(city: City, material: MeshStandardMaterial, quality: "high" | "low", isUnderDome: (building: Building, x: number, z: number, room: number) => boolean = () => false): readonly Scatter[] {
   const heaters: Placement[] = [], stairHeads: Placement[] = [], machines: Placement[] = [], antennas: Placement[] = [];
   for (const building of city.buildings) {
     if (building.hip || building.areaM2 < 90 || building.holes.length > 0 || building.name) continue;
     const random = randomFrom(`boilers ${building.id}`), { ring, centre } = building, y = building.ground + building.height;
-    const turn = Math.atan2(ring[3] - ring[1], ring[2] - ring[0]), canStand = isInside(ring, centre.x, centre.z);
+    const turn = Math.atan2(ring[3] - ring[1], ring[2] - ring[0]), canStand = isInside(ring, centre.x, centre.z) && !isUnderDome(building, centre.x, centre.z, ROOM.stairHead);
     if (building.areaM2 > 130 && building.floors > 2 && canStand) stairHeads.push({ x: centre.x, y, z: centre.z, turn, scale: 1 });
     const somewhere = (): { x: number; z: number } | null => {
       const corner = Math.floor(random() * (ring.length / 2)) * 2, share = 0.25 + random() * 0.45;
       const x = centre.x + (ring[corner] - centre.x) * share, z = centre.z + (ring[corner + 1] - centre.z) * share;
-      return isInside(ring, x, z) ? { x, z } : null;
+      return isInside(ring, x, z) && !isUnderDome(building, x, z, ROOM.machine) ? { x, z } : null;
     };
     const isLarge = building.areaM2 > 900;
     for (let i = 0; i < Math.min(10, Math.round(building.areaM2 / 70)); i++) {

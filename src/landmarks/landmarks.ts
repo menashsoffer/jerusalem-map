@@ -18,6 +18,11 @@ import { createWallFinder, isNearEdge } from "./oldCityGround";
 import type { StoneSet } from "./stones";
 import { buildMount, buildRuin, createMountFinder, planMount, type MountPlan } from "./templeMount";
 import { buildBridge, buildWesternWall } from "./westernWall";
+import { isStall, planAlleys, throughAlleys, type Alley } from "../oldcity/alleys";
+import { createRoofFinder } from "../data/roofs";
+import { drawShapes } from "../oldcity/draw";
+import { buildHurva, HURVA_PLACE, HURVA_SOLID, HURVA_TOP_M } from "../oldcity/hurva";
+import { buildRedeemer, REDEEMER_PLACE, REDEEMER_SOLID, REDEEMER_TOP_M } from "../oldcity/redeemer";
 import { buildYmca, TOWER_M, YMCA_CYPRESSES, YMCA_SOLID } from "./ymca";
 
 type Paint = readonly [number, number, number];
@@ -51,6 +56,8 @@ export interface LandmarkPlan {
   /** The lines that people walk on: the map's, but narrow between the stalls of the market. */
   lines: readonly StreetLine[];
   market: MarketPlan | null;
+  /** Pieces of the market streets of the Old City that have shops. */
+  alleys: readonly Alley[];
 }
 
 /** Small domes on the Temple Mount that are drawn from their own outlines. */
@@ -79,6 +86,9 @@ const OUTLINES = {
   domeOfTheRock: ["43ed5830-761a-4860-b518-99de8d83c613"],
   alAqsa: ["ba814064-401d-40a2-811f-30eb88f3f759"],
   holySepulchre: ["d775f25b-0d94-4f9d-af82-4bbc13dab710"],
+  hurva: ["e68637c3-2631-45f4-b954-a45cfda76139"],
+  // The church, then its bell tower.
+  redeemer: ["35cd5860-d7c5-4470-a638-0d2506609b90", "0d125c95-1635-46fe-8648-59795a7f4e51"],
   // The Dome of the Chain, the arcades at the stairs, and the Mughrabi Gate.
   templeMount: [
     "ff27d048-7bbe-409b-8107-abd4ad304731", "286f84f7-3cee-4306-9039-614b77743853", "6f413068-cac5-4193-86e6-ec98417d4a13", "34314468-fc29-4611-b61e-b816f6950d8d", "17f62356-b88e-4701-838e-5880f4f8fd30",
@@ -102,7 +112,7 @@ const OUTLINES = {
 /** Ordinary buildings that belong to a holy place: the prayer halls beside the Western Wall and an outline on the edge of its plaza. */
 const BESIDE: Readonly<Record<string, LandmarkName>> = { "8655f2eb-b15d-4319-bad1-0d7d950ddc58": "westernWall", "231716ef-f17d-40cb-a1eb-9b80bffb7e95": "westernWall" };
 
-const BUILDINGS = ["ymca", "kingDavid", "citadel", "market", "holyTrinity", "knesset", "greatSynagogue", "westernWall", "domeOfTheRock", "alAqsa", "holySepulchre"] as const;
+const BUILDINGS = ["ymca", "kingDavid", "citadel", "market", "holyTrinity", "knesset", "greatSynagogue", "westernWall", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva"] as const;
 type BuildingName = (typeof BUILDINGS)[number];
 const isBuilding = (name: LandmarkName): name is BuildingName => (BUILDINGS as readonly LandmarkName[]).includes(name);
 
@@ -125,6 +135,8 @@ const SITES: Partial<Record<LandmarkName, { placing: Placing; solid: readonly Bl
   domeOfTheRock: { placing: ROCK_PLACE, solid: ROCK_SOLID, build: buildDomeOfTheRock },
   alAqsa: { placing: AQSA_PLACE, solid: AQSA_SOLID, build: buildAqsa },
   holySepulchre: { placing: SEPULCHRE_PLACE, solid: SEPULCHRE_SOLID, build: buildHolySepulchre },
+  hurva: { placing: HURVA_PLACE, solid: HURVA_SOLID, build: (mason, _, isFine) => drawShapes(mason, buildHurva(isFine ? "high" : "low")) },
+  redeemer: { placing: REDEEMER_PLACE, solid: REDEEMER_SOLID, build: (mason, _, isFine) => drawShapes(mason, buildRedeemer(isFine ? "high" : "low")) },
 };
 const SITE_NAMES = Object.keys(SITES) as (LandmarkName & keyof typeof OUTLINES)[];
 /** Beyond this, the stalls and awnings of the market are smaller than a dot. */
@@ -174,7 +186,7 @@ export function planLandmarks(city: City): LandmarkPlan {
   for (const index of mount ? housesOn(city, mount) : []) if (!replaced.has(index)) replaced.set(index, "templeMount");
   const holyPlace = new Map([...replaced].filter(([, name]) => FACTS_ONLY.has(name)));
   for (const [id, name] of Object.entries(BESIDE)) { const index = indexOf.get(id); if (index !== undefined) holyPlace.set(index, name); }
-  const heights: Record<BuildingName, number> = { ymca: YMCA_PLACE.y + TOWER_M, kingDavid: KING_DAVID_PLACE.y + 34, citadel: level(1015, 700) + 24, market: level(-415, -205) + 9, holyTrinity: TRINITY_PLACE.y + TRINITY_TOP, knesset: KNESSET_PLACE.y + KNESSET_TOP + 4, greatSynagogue: SYNAGOGUE_PLACE.y + 29, westernWall: (mount?.mount.level ?? 0) + 5, domeOfTheRock: ROCK_PLACE.y + ROCK_TOP, alAqsa: AQSA_PLACE.y + AQSA_TOP, holySepulchre: SEPULCHRE_PLACE.y + SEPULCHRE_TOP + 4 };
+  const heights: Record<BuildingName, number> = { ymca: YMCA_PLACE.y + TOWER_M, kingDavid: KING_DAVID_PLACE.y + 34, citadel: level(1015, 700) + 24, market: level(-415, -205) + 9, holyTrinity: TRINITY_PLACE.y + TRINITY_TOP, knesset: KNESSET_PLACE.y + KNESSET_TOP + 4, greatSynagogue: SYNAGOGUE_PLACE.y + 29, westernWall: (mount?.mount.level ?? 0) + 5, domeOfTheRock: ROCK_PLACE.y + ROCK_TOP, alAqsa: AQSA_PLACE.y + AQSA_TOP, holySepulchre: SEPULCHRE_PLACE.y + SEPULCHRE_TOP + 4, redeemer: REDEEMER_PLACE.y + REDEEMER_TOP_M, hurva: HURVA_PLACE.y + HURVA_TOP_M };
   const buildings = BUILDINGS.flatMap((name): Place[] => {
     const building = city.buildings[indexOf.get(OUTLINES[name][0]) ?? -1];
     if (!building) return [];
@@ -182,11 +194,13 @@ export function planLandmarks(city: City): LandmarkPlan {
     return [{ name, ...spot, y: heights[name] + 5 }];
   });
   const marketOutline = city.buildings.find(({ id }) => id === OUTLINES.market[0]), market = marketOutline ? planMarket(city, marketOutline.ring, level, randomFrom("market")) : null;
+  const roofAt = createRoofFinder(city.buildings.filter((_, index) => !cleared.has(index))), alleys = planAlleys(city.lines, roofAt, level), streets = throughAlleys(city.lines, alleys);
   const stones: ((x: number, z: number, margin: number) => boolean)[] = [
     ...(wall ? [createWallFinder(wall, city.terrain)] : []),
     ...(mount ? [createMountFinder(mount), createRingFinder(city.buildings.filter(({ id }) => LOW.has(id)).map(({ ring }) => ring))] : []),
     ...SITE_NAMES.flatMap((name) => { const site = SITES[name]; return site && indexOf.has(OUTLINES[name][0]) ? [createBlockFinder(site.placing, site.solid)] : []; }),
     ...(market ? [(x: number, z: number, margin: number): boolean => isMarketStone(market, x, z, margin)] : []),
+    ...(alleys.length > 0 ? [(x: number, z: number, margin: number): boolean => isStall(alleys, x, z, margin)] : []),
   ];
   // The name of the wall stands once, on its western side.
   const [wx, wz] = (wall?.jaffaGate ? wall.paths[0].spots.find(([x, z]) => x < 845 && z > 470) : undefined) ?? [];
@@ -198,7 +212,7 @@ export function planLandmarks(city: City): LandmarkPlan {
       ...(mount ? [{ name: "templeMount" as const, x: 1700, y: mount.mount.level + 14, z: 400 }] : []), ...(indexOf.has(OUTLINES.bethesda[0]) ? [{ name: "bethesda" as const, x: 1783, y: level(1783, 173) + 12, z: 173 }] : []), ...(wall?.gates ?? []).map((gate): Place => ({ ...gate, y: level(gate.x, gate.z) + 19 }))],
     isCounted: countedIn(holyPlace, cleared), holyPlace,
     isStone: (x, z, margin = 0) => stones.some((isHere) => isHere(x, z, margin)),
-    lines: market ? walkLines(city.lines, market) : city.lines, market,
+    lines: market ? walkLines(streets, market) : streets, market, alleys,
   };
 }
 
@@ -214,6 +228,7 @@ export function joinPlans(parts: readonly { plan: LandmarkPlan; first: number }[
     replaced: named(({ replaced }) => replaced), cleared, isCounted: countedIn(holyPlace, cleared), holyPlace, open: shifted(({ open }) => open),
     cypresses: parts.flatMap(({ plan }) => plan.cypresses), places: parts.flatMap(({ plan }) => plan.places), lines: parts.flatMap(({ plan }) => plan.lines),
     isStone: (x, z, margin) => parts.some(({ plan }) => plan.isStone(x, z, margin)),
+    alleys: parts.flatMap(({ plan }) => plan.alleys),
     market: parts.find(({ plan }) => plan.market)?.plan.market ?? null,
   };
 }

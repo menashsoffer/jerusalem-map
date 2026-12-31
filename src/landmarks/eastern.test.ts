@@ -230,6 +230,6 @@ describe("sizes", () => {
     const count = (from: typeof layer): number => meshes(from).reduce((sum, { geometry }) => sum + (geometry.getIndex()?.count ?? 0) / 3, 0);
     expect(count(phone)).toBeLessThan(90_000);
     expect(count(layer)).toBeLessThan(180_000);
-    expect(meshes(phone).length).toBeLessThan(63);
+    expect(meshes(phone).length).toBeLessThan(70);
   });
 });
