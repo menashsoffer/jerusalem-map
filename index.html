@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<!--
+This page contains three.js.
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+<title>מפת ירושלים</title>
+<meta name="claude:search" content="A clickable 3D map of central Jerusalem in Hebrew. Tap a building to see floors, residents, billed area and businesses, find contradictions between records, view heat maps, street cleaning and kindergartens, and plan a surveyor's driving route. Building outlines and streets are real open data; everything about people and billing is demo data. A city digital twin.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
+</head>
+<body>
+<main id="stage" aria-label="מפה תלת־ממדית של מרכז ירושלים"></main>
+<div id="top">
+  <div id="brand"><h1>ירושלים</h1><span>נתוני דמה</span></div>
+</div>
+<div id="tools"></div>
+<div id="dock">
+  <aside id="panel" aria-live="polite"></aside>
+  <nav id="modes" aria-label="שכבות"></nav>
+</div>
+<footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://docs.overturemaps.org/attribution/">Overture Maps</a> · פני שטח: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a> · אוטובוסים: <a href="https://www.hasadna.org.il/">הסדנא לידע ציבורי</a></footer>
+<div id="loading"><div><h2>ירושלים</h2><p id="loading-text">טוען את מרכז העיר</p><div class="track"><i id="loading-bar"></i></div></div></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

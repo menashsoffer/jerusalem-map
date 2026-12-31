@@ -1,0 +1,40 @@
+/** The part of the map that has to fit in the picture: a box, half of its `length` along `axis` and half of its `width` across, in metres. */
+export interface Look { x: number; z: number; axis: { x: number; z: number }; length: number; width: number }
+
+export interface Screen { width: number; height: number; /** Where the free part of the picture ends, in pixels from the top. */ cardTop: number }
+
+/** Matches the camera in world.ts and the shift of the picture on a phone in view.ts. */
+const HALF_ANGLE = (21 * Math.PI) / 180;
+const CENTRE_SHARE = 0.31;
+/** The search box, the line about the buses and the credits lie above this. A short screen has no room to clear all of them. */
+const TOP = { px: 150, share: 0.17 };
+const PIN_PX = 26;
+const SIDE_PX = 48;
+/** The eye looks down at this angle. The same as in flyTo in view.ts. */
+const DOWN = { sin: 0.6, cos: 0.8 };
+const NEAREST_M = 230;
+const FARTHEST_M = 2100;
+
+/** Wider than this, the panel stands beside the map and not under it. Both match styles.css. */
+const PHONE_WIDTH_PX = 820;
+const PANEL_WIDTH_PX = 386;
+
+const isPhoneLayout = (width: number): boolean => width <= PHONE_WIDTH_PX;
+/** On a phone, and on a tablet held upright, the eye looks along `axis`, so that the long side runs into the picture. */
+export const looksAlong = ({ width, height }: Pick<Screen, "width" | "height">): boolean => isPhoneLayout(width) || width < height;
+
+/** How far the eye has to be. On a computer it may look from any side, so there the whole diagonal has to fit. */
+export function fitDistance(look: Look, screen: Screen): number {
+  const { width, height, cardTop } = screen, pixels = height / 2 / Math.tan(HALF_ANGLE);
+  const limit = (away: number): number => Math.min(FARTHEST_M, Math.max(NEAREST_M, away));
+  if (!isPhoneLayout(width)) {
+    const half = Math.hypot(look.length, look.width), across = looksAlong(screen) ? look.width : half, side = Math.max(80, (width - PANEL_WIDTH_PX) / 2 - SIDE_PX), below = Math.max(80, height / 2 - PIN_PX * 2);
+    return limit(Math.max((across * pixels) / side + half * DOWN.cos, half * ((pixels * DOWN.sin) / below + DOWN.cos)));
+  }
+  const centre = height * CENTRE_SHARE;
+  const below = Math.max(40, cardTop - PIN_PX - centre), above = Math.max(40, centre - PIN_PX - Math.min(TOP.px, height * TOP.share)), side = Math.max(40, width / 2 - SIDE_PX);
+  return limit(Math.max(
+    look.length * ((pixels * DOWN.sin) / below + DOWN.cos), look.length * ((pixels * DOWN.sin) / above - DOWN.cos),
+    (look.width * pixels) / side + look.length * DOWN.cos,
+  ));
+}

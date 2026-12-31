@@ -1,0 +1,325 @@
+import { Mesh, MeshBasicMaterial, WebGLRenderer, type Raycaster } from "three";
+import type { City } from "../data/cityData";
+import { createDemoCity, type DemoCity, type Place } from "../data/demoCity";
+import { distanceToLine } from "../data/geometry";
+import { joinCity } from "../data/joinCity";
+import { insidePage } from "../data/pageFiles";
+import { createRoofFinder } from "../data/roofs";
+import type { RuleId } from "../findings/findContradictions";
+import { withBusStreets } from "../live/busRoads";
+import { createBusFeed, fetchJson, type Feed } from "../live/busFeed";
+import { createLiveBuses, type Recording } from "../live/liveBuses";
+import type { Hour } from "../scene/light";
+import { LANDMARKS, type LandmarkName } from "../landmarks/facts";
+import type { Extent } from "../scene/surroundings";
+import { groundAt, groundRect, terrainGeometry } from "../scene/terrain";
+import { createWorld } from "../scene/world";
+import { buildingCard, buildingTitle, landmarkCard } from "../ui/buildingCard";
+import { el, icon, need, type IconName } from "../ui/dom";
+import { cleanedAgo, findingsPanel, heatPanel, introPanel, routePanel, servicesPanel, type FoundItem, type HeatKind, type ServiceLayers } from "../ui/panels";
+import { searchBox } from "../ui/search";
+import { fitDistance, looksAlong } from "../tour/fit";
+import { findStories, type Spot, type Step } from "../tour/stories";
+import { createTour } from "../tour/tour";
+import { createBusLayer } from "./busLayer";
+import { createLabels, type Label } from "./labels";
+import { FLAGGED, HEAT_CELL_M, heatLayer, hideBelow, listFindings, QUIET } from "./layers";
+import { cityNames } from "./names";
+import { createOverlays } from "./overlays";
+import { planSurvey, suggestStops, surveyStart, type Survey } from "./survey";
+import { streetView } from "./streetView";
+import { createWalkPad } from "../ui/walkPad";
+import { createView } from "./view";
+
+type Mode = "info" | "findings" | "heat" | "services" | "route";
+const MODES: Record<Mode, readonly [IconName, string]> = {
+  info: ["building", "מבנים"], findings: ["alert", "סתירות"], heat: ["heat", "מפות חום"], services: ["services", "שירותים"], route: ["route", "סוקרים"],
+};
+const HOURS: Record<Hour, string> = { day: "יום", sunset: "שקיעה", night: "לילה" };
+const STREET_TAP_M = 9;
+const DEFAULT_STOPS = 10;
+const WALK_NAMES_M = 110;
+const BUS_VIEW_M = 170;
+/** The panel of a phone is never higher than this. See styles.css. */
+const PANEL_SHARE = 0.42;
+/** The middle of a bus may lie this far behind the spot that a tap hits. */
+const BUS_BEHIND_M = { stone: 2, ground: 8 };
+
+/** Returns what takes in another area once its data is here. `extent`: the whole map with the areas that come later. */
+export function startApp(first: City, extent?: Extent): (area: City) => void {
+  // Everything below reads this object, and it takes in the areas that come later.
+  const city: City = { ...first };
+  const stage = need("stage"), panel = need("panel"), modeBar = need("modes");
+  const isPhone = matchMedia("(max-width: 820px), (pointer: coarse)").matches;
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  stage.append(renderer.domElement);
+  let feed: Feed;
+  const buses = createLiveBuses(withBusStreets(city), (onFixes) => (feed = createBusFeed({ fetchJson, now: Date.now, onFixes })), async () => (insidePage("buses") ?? await fetchJson("./data/buses.json", 20_000)) as Recording, undefined, city.street.stops);
+  const world = createWorld(city, renderer, isPhone ? "low" : "high", buses.guests, extent);
+  // Holy places and parts of landmarks get no invented findings and no invented kindergartens.
+  const invent = (): { demo: DemoCity; found: FoundItem[] } => {
+    const made = createDemoCity(city), kept = { ...made, places: made.places.filter(({ building }) => world.plan.isCounted(building)) };
+    return { demo: kept, found: listFindings(city, kept).filter(({ index }) => world.plan.isCounted(index)) };
+  };
+  let { demo, found } = invent();
+  const overlays = createOverlays(world.scene, city);
+  // Outlines that went into a landmark, such as the one in the opening of the New Gate, must not stop anyone.
+  const { plan } = world, findRoofs = (): ReturnType<typeof createRoofFinder> => createRoofFinder(city.buildings.filter((_, index) => !plan.open.has(index)));
+  let roofAt = findRoofs();
+  const land = { get terrain() { return city.terrain; }, grounds: [groundRect(city.terrain)] };
+  const isTaken = (x: number, z: number, margin?: number): boolean => roofAt(x, z, margin) !== null || plan.isStone(x, z, margin);
+  const view = createView(world, land, (x, z, margin) => roofAt(x, z, margin), (x, z, margin) => plan.isStone(x, z, margin), stage, createWalkPad(isPhone, () => view.leaveStreet()));
+  const labels = createLabels(stage, isPhone ? 9 : 18);
+  const tapGround = new Mesh(terrainGeometry(city.terrain), new MeshBasicMaterial());
+
+  let mode: Mode = "info", selected: number | null = null, rule: RuleId | null = null, heat: HeatKind = "residents";
+  let tourSpots: readonly Spot[] = [], tourLines: readonly Float32Array[] = [], isTourWithPlaces = false;
+  let hour: Hour = "day", survey: Survey | null = null, heatMax = 0, heatMissing = 0;
+  const chosen = new Set<number>();
+  const services: ServiceLayers = { cleaning: true, kindergarten: true, daycare: false };
+
+  const replan = (): void => { survey = chosen.size > 0 ? planSurvey(city, chosen) : null; };
+  const select = (index: number | null, fly = false): void => {
+    tour.leave();
+    selected = index;
+    busLayer.close();
+    overlays.select(index === null ? null : city.buildings[index], index !== null && plan.replaced.has(index));
+    if (index !== null && fly) view.flyTo(city.buildings[index].centre.x, city.buildings[index].centre.z);
+    showPanel();
+    view.refresh();
+  };
+  /** Gates and walls are no buildings, so they open a card of their own. */
+  const selectLandmark = (name: LandmarkName, building: number | null): void => {
+    if (building !== null) return select(building);
+    select(null);
+    panel.replaceChildren(landmarkCard(LANDMARKS[name], () => select(null)));
+    document.body.classList.add("has-card");
+  };
+  const toggleStop = (index: number): void => {
+    if (!chosen.delete(index)) chosen.add(index);
+    replan();
+    if (mode === "route") showLayer();
+    showPanel();
+  };
+  const suggest = (count: number): void => {
+    chosen.clear();
+    busLayer.close();
+    suggestStops(city, found, count).forEach((index) => chosen.add(index));
+    replan();
+    selected = null;
+    overlays.select(null);
+    setMode("route");
+    view.overview();
+  };
+  const copyList = (button: HTMLButtonElement): void => {
+    const lines = (survey?.route.orderedStopIds ?? []).map((id, i) => `${i + 1}. ${buildingTitle(city.buildings[Number(id)])}`);
+    const text = ["מסלול סוקרים (נתוני דמה)", ...lines].join("\n");
+    // The clipboard is missing on pages without https.
+    (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("No clipboard"))).then(
+      () => button.replaceChildren(icon("check"), "הרשימה הועתקה"), () => button.replaceChildren("ההעתקה לא הצליחה"));
+  };
+
+  const pins = (): Label[] => {
+    if (mode === "route" && survey) {
+      const start = surveyStart(city);
+      const at = (x: number, z: number, height: number): Pick<Label, "x" | "y" | "z" | "kind" | "reach"> =>
+        ({ x, y: groundAt(city.terrain, x, z) + height, z, kind: "stop", reach: Infinity });
+      return [
+        { ...at(start.x, start.z, 25), text: "יציאה" },
+        ...survey.route.orderedStopIds.map((id, i): Label => {
+          const { centre, height } = city.buildings[Number(id)];
+          return { ...at(centre.x, centre.z, height + 6), text: String(i + 1), onPress: () => select(Number(id), true) };
+        }),
+      ];
+    }
+    const spots = tourSpots.map(({ x, z, text }): Label => ({ text, x, z, y: groundAt(city.terrain, x, z) + 22, kind: "stop", reach: Infinity }));
+    if (mode !== "services" && !isTourWithPlaces) return spots;
+    // Short signs in the tour, so that more of them fit.
+    const signOf = (place: Place): string => (tour.isOpen() ? (place.kind === "kindergarten" ? "גן לדוגמה" : "משפחתון לדוגמה") : `${place.name} · ${place.children} ילדים`);
+    return [...spots, ...demo.places.filter((place) => services[place.kind]).map((place): Label => ({
+      text: signOf(place), x: place.x, z: place.z, kind: place.kind, reach: tour.isOpen() ? Infinity : 1600,
+      y: groundAt(city.terrain, place.x, place.z) + city.buildings[place.building].height + 5, onPress: () => select(place.building, true),
+    }))];
+  };
+  const showLayer = (): void => {
+    const layer = mode === "heat" ? heatLayer(city, demo, heat, plan.isCounted) : null;
+    const flagged = new Set(mode === "findings" ? found.filter((item) => !rule || item.finding.rule === rule).map((item) => item.index) : []);
+    const colourOf = layer?.colourOf ?? (mode === "findings" ? (index: number) => (flagged.has(index) ? FLAGGED : QUIET) : null);
+    world.paint(colourOf);
+    world.showWallThings(mode !== "heat" && mode !== "findings");
+    overlays.showHeat(layer?.grid ?? null);
+    overlays.showCleaning(mode === "services" && services.cleaning ? demo.cleaning : null);
+    overlays.showRoute(mode === "route" && survey ? survey.lines : tourLines);
+    labels.setPins(pins());
+    heatMax = layer?.grid.max ?? 0;
+    heatMissing = layer?.missing ?? 0;
+    view.refresh();
+  };
+  const modePanel = (): HTMLElement => {
+    switch (mode) {
+      case "info": return introPanel({
+        buildings: new Set(city.buildings.map((building) => building.id.split("/")[0])).size, findings: found.length, mappedFloors: city.buildings.filter((building) => building.floorsFrom === "mapped").length,
+      }, () => tour.start());
+      case "findings": return findingsPanel(found, rule, {
+        filter: (next) => { rule = next; showLayer(); showPanel(); }, open: (index) => select(index, true), toRoute: () => suggest(DEFAULT_STOPS),
+      });
+      case "heat": return heatPanel(heat, heatMax, HEAT_CELL_M, hideBelow(heat), heatMissing, (kind) => { heat = kind; showLayer(); showPanel(); });
+      case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); });
+      case "route": return routePanel(survey?.route ?? null, new Map([...chosen].map((index) => [String(index), { index, building: city.buildings[index] }])), {
+        open: (index) => select(index, true), remove: toggleStop, suggest, copy: copyList,
+      });
+    }
+  };
+  const showPanel = (): void => {
+    const step = tour.card();
+    if (step) { panel.replaceChildren(step); panel.scrollTop = 0; return; }
+    const index = selected, bus = busLayer.card();
+    document.body.classList.toggle("has-card", index !== null || bus !== null);
+    if (bus) { panel.replaceChildren(bus); return; }
+    const place = demo.places.find((candidate) => candidate.building === index);
+    const landmark = index === null ? undefined : plan.replaced.get(index), holy = index === null ? undefined : plan.holyPlace.get(index);
+    panel.replaceChildren(index === null ? modePanel() : holy ? landmarkCard(LANDMARKS[holy], () => select(null)) : buildingCard(city.buildings[index], demo.records[index], {
+      landmark: landmark ? LANDMARKS[landmark] : null,
+      service: place ? `${place.name} · ${place.children} ילדים (דמה)` : null, isOnRoute: chosen.has(index), toggleRoute: () => toggleStop(index), close: () => select(null),
+    }));
+    panel.scrollTop = 0;
+  };
+  const setMode = (next: Mode): void => {
+    mode = next;
+    for (const button of modeBar.children) button.setAttribute("aria-pressed", String((button as HTMLElement).dataset.mode === next));
+    showLayer();
+    showPanel();
+  };
+
+  /** One step of the tour, shown with the layers that people can also open themselves. */
+  const showStep = ({ scene, look }: Step): void => {
+    const show = (layers: ServiceLayers): void => { Object.assign(services, layers); setMode("services"); };
+    [tourSpots, tourLines] = "spots" in scene ? [scene.spots, scene.lines] : [[], []];
+    isTourWithPlaces = scene.kind === "heat" && scene.withPlaces;
+    overlays.select(scene.kind === "building" ? city.buildings[scene.index] : null);
+    switch (scene.kind) {
+      case "gaps": case "building": rule = "area-vs-billing"; setMode("findings"); break;
+      case "route": chosen.clear(); scene.stops.forEach((index) => chosen.add(index)); replan(); setMode("route"); break;
+      case "heat": heat = scene.heat; if (scene.withPlaces) Object.assign(services, { kindergarten: true, daycare: true }); setMode("heat"); break;
+      case "cleaning": show({ cleaning: true, kindergarten: false, daycare: false }); break;
+      case "places": show({ cleaning: false, kindergarten: true, daycare: true }); break;
+    }
+    // On an upright screen the long side of what matters has to run into the picture, not across it.
+    const width = stage.clientWidth, height = stage.clientHeight;
+    const cardTop = height - modeBar.offsetHeight - (panel.offsetHeight || height * PANEL_SHARE);
+    view.flyTo(look.x, look.z, fitDistance(look, { width, height, cardTop }), scene.kind === "building", looksAlong({ width, height }) ? look.axis : undefined);
+  };
+  /** Remembers what the person had chosen, and gives back the way to restore it. */
+  const keepChoices = (): (() => void) => {
+    const kept = { rule, heat, services: { ...services }, chosen: [...chosen] };
+    selected = null;
+    busLayer.close();
+    return () => {
+      ({ rule, heat } = kept);
+      Object.assign(services, kept.services);
+      chosen.clear();
+      kept.chosen.forEach((index) => chosen.add(index));
+      replan();
+      [tourSpots, tourLines] = [[], []];
+      isTourWithPlaces = false;
+      overlays.select(null);
+      setMode("info");
+    };
+  };
+  const tour = createTour({ find: () => findStories(city, demo, found, plan.isCounted), show: showStep, keep: keepChoices, redraw: () => showPanel() });
+
+  const showStreet = (raycaster: Raycaster): boolean => {
+    const point = raycaster.intersectObject(tapGround)[0]?.point;
+    if (mode !== "services" || !services.cleaning || !point || view.isWalking()) return false;
+    let best = -1, distance = STREET_TAP_M;
+    city.lines.forEach((line, i) => {
+      const away = demo.cleaning[i] ? distanceToLine(line.line, point.x, point.z) : Infinity;
+      if (away < distance) [best, distance] = [i, away];
+    });
+    const entry = demo.cleaning[best];
+    if (!entry) return false;
+    selected = null;
+    busLayer.close();
+    overlays.select(null);
+    showPanel();
+    panel.prepend(el("p", { className: "street", role: "status" }, el("strong", {}, city.lines[best].name ?? "רחוב ללא שם"), `נוקה ${cleanedAgo(entry.hoursAgo)}, צוות ${entry.crew} (דמה)`));
+    view.refresh();
+    return true;
+  };
+  const busLayer = createBusLayer(buses, {
+    labels, isPhone, groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, wait: () => feed.wait(),
+    onChange: () => { tour.leave(); selected = null; overlays.select(null); showPanel(); },
+    onPress: ({ x, z }) => { if (!view.isWalking()) view.flyTo(x, z, BUS_VIEW_M, true); },
+  });
+  view.onTap((raycaster) => {
+    if (busLayer.tap(raycaster, () => Math.min(...([[world.solids(), BUS_BEHIND_M.stone], [[tapGround], BUS_BEHIND_M.ground]] as const).map(([things, more]) => (raycaster.intersectObjects([...things], true)[0]?.distance ?? Infinity) + more)))) return;
+    const landmark = world.pickLandmark(raycaster);
+    // A building in front of a landmark wins.
+    raycaster.far = landmark?.distance ?? Infinity;
+    const index = world.pickBuilding(raycaster);
+    raycaster.far = Infinity;
+    if (index === null && landmark) return selectLandmark(landmark.name, landmark.building);
+    // A tap beside the houses does not end the tour.
+    if (index === null && (tour.isOpen() || showStreet(raycaster))) return;
+    select(index);
+  });
+  view.onFrame(() => {
+    busLayer.follow(view.isWalking());
+    labels.place(world.camera, view.isWalking() ? WALK_NAMES_M : Infinity, !tour.isOpen());
+  });
+
+  for (const [key, [iconName, text]] of Object.entries(MODES) as [Mode, readonly [IconName, string]][]) {
+    const button = el("button", { type: "button", onclick: () => { tour.leave(); selected = null; busLayer.close(); overlays.select(null); setMode(key); } }, icon(iconName), el("span", {}, text));
+    button.dataset.mode = key;
+    modeBar.append(button);
+  }
+  const hourButton = el("button", { type: "button", className: "round", ariaLabel: "שעת היום" }, icon("day"));
+  const setHour = (next: Hour): void => {
+    hour = next;
+    world.setHour(next);
+    view.relight();
+    hourButton.replaceChildren(icon(next));
+    hourButton.title = HOURS[next];
+  };
+  hourButton.onclick = () => setHour(hour === "day" ? "sunset" : hour === "sunset" ? "night" : "day");
+  const motionButton = el("button", { type: "button", className: "round" });
+  const setMotion = (isMoving: boolean): void => {
+    view.setMotion(isMoving);
+    buses.setPaused(!isMoving);
+    motionButton.replaceChildren(icon(isMoving ? "pause" : "play"));
+    motionButton.title = motionButton.ariaLabel = isMoving ? "עצירת התנועה" : "הפעלת התנועה";
+    motionButton.onclick = () => setMotion(!isMoving);
+  };
+  setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  need("tools").append(el("button", { type: "button", className: "round", ariaLabel: "מבט מהרחוב", title: "מבט מהרחוב", onclick: () => (tour.leave(), view.isWalking() ? view.leaveStreet() : view.toStreet(streetView(city, isTaken, view.focus()))) }, icon("walk")), busLayer.button, hourButton, motionButton, el("button", { type: "button", className: "round", ariaLabel: "כל המפה", onclick: view.overview }, icon("overview")));
+
+  document.body.append(busLayer.status);
+
+  const search = searchBox();
+  const nameAll = (): void => {
+    const names = cityNames(city, plan);
+    labels.setNames(names);
+    search.setEntries(names.map((name) => ({
+      text: name.text, note: name.kind === "street" ? "רחוב" : "מקום", open: () => { tour.leave(); view.flyTo(name.x, name.z, name.kind === "street" ? 330 : 240); },
+    })));
+  };
+  nameAll();
+  need("top").append(search.form);
+  setHour("day");
+  setMode("info");
+  view.overview();
+
+  return (area) => {
+    world.addArea(area);
+    Object.assign(city, joinCity(city, area));
+    land.grounds.push(groundRect(area.terrain));
+    ({ demo, found } = invent());
+    roofAt = findRoofs();
+    tapGround.geometry.dispose();
+    tapGround.geometry = terrainGeometry(city.terrain);
+    nameAll();
+    showLayer();
+    // The counts in the panel of the mode have grown. A card that is open stays as it is.
+    if (!tour.isOpen() && !document.body.classList.contains("has-card") && !panel.querySelector(".street")) showPanel();
+  };
+}

@@ -1,0 +1,246 @@
+import { MathUtils, Raycaster, Vector2, Vector3 } from "three";
+import { MapControls } from "three/addons/controls/MapControls.js";
+import { keepInside, type Rect } from "../data/areas";
+import type { Terrain } from "../data/cityData";
+import { groundAt } from "../scene/terrain";
+import type { World } from "../scene/world";
+import type { WalkPad } from "../ui/walkPad";
+import type { StreetView } from "./streetView";
+import { createWalk } from "./walk";
+
+export interface View {
+  /** Draws again soon. From far above nothing is drawn while nothing changes, which saves the phone's battery. */
+  refresh(): void;
+  /** Recomputes shadows, for example after the hour changed. */
+  relight(): void;
+  /** `isSeen`: comes from a side on which no house stands in the way. `axis`: looks along this line at a fixed tilt, from the end that needs the smaller turn. */
+  flyTo(x: number, z: number, distance?: number, isSeen?: boolean, axis?: { x: number; z: number }): void;
+  overview(): void;
+  /** Goes down to eye level and walks from there. */
+  toStreet(view: StreetView): void;
+  /** Rises from the street to the map above it. */
+  leaveStreet(): void;
+  isWalking(): boolean;
+  focus(): { x: number; z: number };
+  /** Starts or stops cars and people. They only move while the eye is near enough to see them. */
+  setMotion(isMoving: boolean): void;
+  onFrame(callback: () => void): void;
+  onTap(callback: (raycaster: Raycaster) => void): void;
+}
+
+const UP = new Vector3(0, 1, 0);
+/** Sides to look from, the smallest turn first. */
+const TURNS = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, Math.PI];
+const FLY_MS = 1100;
+const EYE_LEVEL_M = 1.9;
+/** Free room around a walker, so that the eye never enters a wall. */
+const BODY_M = 0.55;
+/** From here up the city is seen as a whole and traffic stands still. */
+const LIVE_BELOW_M = 750;
+const PHONE_FRAME_MS = 32;
+const TAP_SLOP_PX = 8;
+const SLOW_FRAME_MS = 48;
+/** Match the layout in styles.css. */
+const PHONE_WIDTH_PX = 820;
+const PANEL_WIDTH_PX = 386;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const isPhone = matchMedia("(max-width: 820px), (pointer: coarse)").matches;
+
+const ease = (share: number): number => (share < 0.5 ? 4 * share ** 3 : 1 - (-2 * share + 2) ** 3 / 2);
+
+/** What the view asks about the map. It grows while areas are added. */
+export interface Land { terrain: Terrain; grounds: readonly Rect[] }
+
+/** Metres from the edge of the map to the middle of the picture, and to a walker. */
+const EDGE_M = 150, WALK_EDGE_M = 60;
+
+export function createView(world: World, land: Land, roofAt: (x: number, z: number, margin?: number) => number | null, isStone: (x: number, z: number, margin?: number) => boolean, stage: HTMLElement, pad: WalkPad): View {
+  const { camera, renderer, scene } = world;
+  const controls = new MapControls(camera, renderer.domElement);
+  controls.enableDamping = !calm.matches;
+  controls.dampingFactor = 0.09;
+  controls.minDistance = 9;
+  controls.maxDistance = 2300;
+  controls.zoomToCursor = true;
+
+  const frameCallbacks: (() => void)[] = [];
+  let isMoving = false, pending = false, needsResize = false, lastDraw = 0, flight: { from: Vector3; to: Vector3; eyeFrom: Vector3; eyeTo: Vector3; start: number; arrive?: () => void } | null = null;
+  let pixelRatio = Math.min(devicePixelRatio, 2), slowFrames = 0, lastFrame = 0;
+
+  const keepInCity = (): void => {
+    const { target } = controls;
+    const before = target.clone();
+    Object.assign(target, keepInside(land.grounds, target.x, target.z, EDGE_M));
+    target.y = MathUtils.lerp(target.y, groundAt(land.terrain, target.x, target.z) + MathUtils.lerp(2.4, 6, height()), 0.25);
+    camera.position.add(target.clone().sub(before));
+    camera.position.y = Math.max(camera.position.y, groundAt(land.terrain, camera.position.x, camera.position.z) + MathUtils.lerp(EYE_LEVEL_M, 12, height()));
+    // Never look out from inside a house: rise to its roof.
+    const roof = flight ? null : roofAt(camera.position.x, camera.position.z);
+    if (roof !== null && camera.position.y < roof + 2) {
+      camera.position.y = MathUtils.lerp(camera.position.y, roof + 2.5, 0.3);
+      refresh();
+    }
+    // The eye may look up between the houses from the street, but from above it always looks down.
+    controls.maxPolarAngle = MathUtils.degToRad(MathUtils.lerp(97, 83, height()));
+    const near = MathUtils.clamp(camera.position.distanceTo(target) * 0.02, 0.35, 4);
+    if (Math.abs(near / camera.near - 1) > 0.2) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
+  };
+  /** How close to the street the eye is: 0 at eye level, 1 well above the roofs. */
+  const height = (): number => MathUtils.clamp((camera.position.distanceTo(controls.target) - 25) / 120, 0, 1);
+  const isLive = (): boolean => isMoving && camera.position.distanceTo(controls.target) < LIVE_BELOW_M;
+  const draw = (now: number): void => {
+    pending = false;
+    if (isPhone && now - lastDraw < PHONE_FRAME_MS - 4 && !flight) { refresh(); return; }
+    const passed = Math.min(0.1, (now - lastDraw) / 1000), seconds = isLive() ? passed : 0;
+    lastDraw = now;
+    // Resizing clears the picture, so it happens right before drawing.
+    if (needsResize) resize();
+    if (flight) {
+      const share = MathUtils.clamp((now - flight.start) / FLY_MS, 0, 1), eased = ease(share);
+      controls.target.lerpVectors(flight.from, flight.to, eased);
+      camera.position.lerpVectors(flight.eyeFrom, flight.eyeTo, eased);
+      if (share < 1) refresh();
+      else {
+        const { arrive } = flight;
+        flight = null;
+        arrive?.();
+      }
+    }
+    if (walk.isOn()) {
+      if (walk.step(passed)) refresh();
+      controls.target.copy(walk.ahead);
+    } else {
+      if (controls.update()) refresh();
+      keepInCity();
+    }
+    camera.updateMatrixWorld();
+    world.tick(seconds, controls.target);
+    const isBuilding = world.isBuilding();
+    renderer.render(scene, camera);
+    frameCallbacks.forEach((callback) => callback());
+
+    // On a slow device, first trade sharpness and then distant details for smooth movement.
+    const took = now - lastFrame;
+    // Frames that build a new area are slow on any device.
+    slowFrames = isBuilding ? 0 : took > SLOW_FRAME_MS && took < 400 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+    if (slowFrames > 14) {
+      slowFrames = 0;
+      if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.5); needsResize = true; } else world.simplify();
+    }
+    lastFrame = now;
+    if (isLive() || isBuilding) refresh();
+  };
+  const refresh = (): void => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(draw);
+  };
+  const resize = (): void => {
+    needsResize = false;
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+    const width = stage.clientWidth, height = Math.max(stage.clientHeight, 1);
+    camera.aspect = width / height;
+    // Moves the centre of the picture into the part that the panel leaves open.
+    const isNarrow = width <= PHONE_WIDTH_PX, share = isInStreet ? 0 : 1;
+    camera.setViewOffset(width, height, isNarrow ? 0 : (share * PANEL_WIDTH_PX) / 2, isNarrow ? share * height * 0.19 : 0, width, height);
+    refresh();
+  };
+  const isOutside = (x: number, z: number): boolean => {
+    const inside = keepInside(land.grounds, x, z, WALK_EDGE_M);
+    return inside.x !== x || inside.z !== z;
+  };
+  const walk = createWalk(camera, renderer.domElement, pad, {
+    groundAt: (x, z) => groundAt(land.terrain, x, z),
+    isWall: (x, z) => roofAt(x, z, BODY_M) !== null || isStone(x, z, BODY_M) || isOutside(x, z),
+  }, () => refresh());
+  let isInStreet = false;
+  const setInStreet = (next: boolean): void => {
+    if (next === isInStreet) return;
+    isInStreet = next;
+    if (!next) walk.stop();
+    controls.enabled = !next;
+    pad.show(next);
+    needsResize = true;
+  };
+  const isClear = (x: number, z: number, distance: number, direction: Vector3): boolean => {
+    const ground = groundAt(land.terrain, x, z) + 1.5, way = direction.normalize();
+    for (let away = 6; away < distance; away += 4) if ((roofAt(x + way.x * away, z + way.z * away) ?? -Infinity) > ground + way.y * away) return false;
+    return true;
+  };
+  const moveTo = (x: number, z: number, distance: number, direction: Vector3): void => {
+    setInStreet(false);
+    const to = new Vector3(x, groundAt(land.terrain, x, z) + 6, z);
+    const eyeTo = to.clone().addScaledVector(direction.normalize(), distance);
+    flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0) };
+    refresh();
+  };
+
+  controls.addEventListener("change", refresh);
+  controls.addEventListener("start", () => { flight = null; });
+  new ResizeObserver(() => { needsResize = true; refresh(); }).observe(stage);
+  resize();
+
+  const overviewDirection = new Vector3(0.28, 0.6, 0.86);
+  controls.target.set(-60, groundAt(land.terrain, -60, 60) + 6, 60);
+  camera.position.copy(controls.target).addScaledVector(overviewDirection.clone().normalize(), 1500);
+
+  return {
+    refresh,
+    relight: () => { world.relight(); refresh(); },
+    focus: () => ({ x: controls.target.x, z: controls.target.z }),
+    setMotion: (next) => { isMoving = next; refresh(); },
+    toStreet: ({ eye, target }) => {
+      const to = new Vector3(target.x, groundAt(land.terrain, target.x, target.z) + 2.4, target.z), eyeTo = new Vector3(eye.x, groundAt(land.terrain, eye.x, eye.z) + EYE_LEVEL_M, eye.z);
+      flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0) };
+      flight.arrive = () => {
+        camera.near = 0.3;
+        camera.updateProjectionMatrix();
+        walk.start(eye.x, eye.z, Math.atan2(target.z - eye.z, target.x - eye.x));
+      };
+      setInStreet(true);
+      refresh();
+    },
+    leaveStreet: () => {
+      const back = camera.position.clone().sub(controls.target).normalize();
+      back.y = 0.62;
+      moveTo(camera.position.x, camera.position.z, 260, back);
+    },
+    isWalking: () => isInStreet,
+    flyTo: (x, z, distance = 260, isSeen = false, axis = undefined) => {
+      const direction = camera.position.clone().sub(controls.target).normalize();
+      if (axis) {
+        const side = direction.x * axis.x + direction.z * axis.z < 0 ? -1 : 1;
+        direction.set(axis.x * side * 0.8, 0.6, axis.z * side * 0.8);
+      }
+      direction.y = MathUtils.clamp(direction.y, 0.5, 0.75);
+      if (isSeen) direction.applyAxisAngle(UP, TURNS.find((turn) => isClear(x, z, distance, direction.clone().applyAxisAngle(UP, turn))) ?? 0);
+      moveTo(x, z, distance, direction);
+    },
+    overview: () => moveTo(-60, 60, 1050, overviewDirection.clone()),
+    onFrame: (callback) => frameCallbacks.push(callback),
+    onTap: (callback) => {
+      const raycaster = new Raycaster(), down = new Vector2();
+      let pointers = 0;
+      const canvas = renderer.domElement;
+      canvas.addEventListener("pointerdown", (event) => {
+        // Every new first finger or button starts the count again, in case the end of the last one was missed.
+        if (event.isPrimary) pointers = 0;
+        pointers += 1;
+        down.set(event.clientX, pointers === 1 ? event.clientY : Infinity);
+      });
+      addEventListener("pointercancel", () => { pointers = 0; });
+      addEventListener("pointerup", (event) => {
+        pointers = Math.max(0, pointers - 1);
+        if (event.target !== canvas || event.button > 0 || down.distanceTo(new Vector2(event.clientX, event.clientY)) > TAP_SLOP_PX) return;
+        const box = canvas.getBoundingClientRect();
+        const point = new Vector2(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2);
+        raycaster.setFromCamera(point, camera);
+        callback(raycaster);
+      });
+    },
+  };
+}

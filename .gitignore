@@ -1,0 +1,17 @@
+# Real municipal or resident data never enters this repo
+/data/
+*.xlsx
+*.xls
+*.csv
+*.gdb/
+*.gpkg
+*.shp
+*.dbf
+*.pmtiles
+*.parquet
+.env*
+!.env.example
+node_modules/
+dist/
+__pycache__/
+dist-public/

@@ -1,0 +1,79 @@
+Sources and licences of this page
+
+Buildings, streets and other mapped things
+  (c) OpenStreetMap contributors, through Overture Maps Foundation. Open Database License (ODbL) 1.0.
+  467 of the building outlines: Microsoft Global ML Building Footprints, through Overture Maps. ODbL.
+  The files derived from them, in the folder "data", are offered under the same licence:
+  https://opendatacommons.org/licenses/odbl/1-0/
+  https://www.openstreetmap.org/copyright
+  https://docs.overturemaps.org/attribution/
+
+Heights of the ground (in data/base.json)
+  Terrain Tiles. SRTM and GMTED2010 data courtesy of the U.S. Geological Survey.
+  ETOPO1: Amante and Eakins, NOAA.
+  https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+Bus positions and line names
+  Israeli Ministry of Transport, through Open Bus Stride of the Public Knowledge Workshop (hasadna.org.il).
+  No explicit licence for these data was found.
+
+How common each kind and colour of car is
+  Shares counted from the open vehicle register of the Israeli Ministry of Transport. No records are included.
+
+Font
+  Assistant, SIL Open Font License, loaded from Google Fonts.
+
+Landmarks
+  Modelled by us after public photographs. No photograph is included.
+
+Trees (data/trees.json) were made with EZ-Tree. The page draws with three.js.
+
+----------------------------------------------------------------
+
+EZ-Tree licence
+
+MIT License
+
+Copyright (c) 2024 Daniel Greenheck
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+three.js licence
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

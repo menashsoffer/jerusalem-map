@@ -1,0 +1,208 @@
+import {
+  ACESFilmicToneMapping, CircleGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, type Object3D, type Raycaster, type WebGLRenderer,
+} from "three";
+import { distanceTo } from "../data/areas";
+import type { City } from "../data/cityData";
+import { joinPlans, type LandmarkHit, type LandmarkPlan } from "../landmarks/landmarks";
+import { createStones } from "../landmarks/stones";
+import type { Guests } from "../life/guests";
+import type { Rgb } from "./buildings";
+import { createDistrict, STAGES, type District, type Kit } from "./district";
+import { createLight, type Hour } from "./light";
+import { createFacadeSet } from "./stoneFacade";
+import { createSurroundings, type Extent } from "./surroundings";
+import { groundRect } from "./terrain";
+
+export interface World {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  renderer: WebGLRenderer;
+  /** The landmarks of all areas. It stays the same object and takes in each new area. Buildings go by their number on the whole map, here and below. */
+  plan: LandmarkPlan;
+  /** Colours every building for a layer; null brings back the stone. */
+  paint(colourOf: ((index: number) => Rgb) | null): void;
+  /** The nearest ordinary building and the nearest landmark under a tap. */
+  pickBuilding(raycaster: Raycaster): number | null;
+  pickLandmark(raycaster: Raycaster): LandmarkHit | null;
+  /** Everything of stone that stands now. */
+  solids(): Object3D[];
+  setHour(hour: Hour): void;
+  /** Balconies and awnings keep their own colours, so they step aside while a layer colours the walls. */
+  showWallThings(isShown: boolean): void;
+  /** Draws small things at shorter distances. For devices that cannot keep up. */
+  simplify(): void;
+  /** Computes shadows and nearby details again before the next frame. */
+  relight(): void;
+  /** Call before every frame. Details and shadows follow the view; traffic moves when `seconds` is above 0. */
+  tick(seconds: number, target: Vector3): void;
+  /** Another part of the city. It is built bit by bit while frames are drawn, as soon as the eye is near enough. */
+  addArea(city: City): void;
+  /** Something is still being built, so more frames are needed. */
+  isBuilding(): boolean;
+}
+
+const FAR_M = 5200;
+/** Seconds of traffic played before the first picture, so that the streets start out busy. */
+const WARM_UP_STEPS = 40;
+const STALE_TURN = Math.cos((14 * Math.PI) / 180);
+/** How far the eye may be from an area to have it near or standing. Leaving takes `SLACK_M` more, so that nobody flickers on a border. */
+const NEAR_M = { high: 700, low: 350 }, STANDING_M = { high: 4000, low: 2600 }, SLACK_M = 250;
+/** Cars and people of an area move while the view is at most this far from it. */
+const LIVELY_M = 200;
+/** Milliseconds of building between two pictures. A single piece may take longer. */
+const WORK_MS = 8;
+
+const lowestOf = ({ terrain }: City): number => terrain.heights.reduce((low, height) => Math.min(low, height), Infinity);
+
+/** `extent`: the whole map with the areas that come later. Without it the map ends with `city`. */
+export function createWorld(city: City, renderer: WebGLRenderer, quality: "high" | "low", guests?: Guests, extent: Extent = { rect: groundRect(city.terrain), lowest: lowestOf(city) }): World {
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(42, 1, 3, FAR_M);
+  const light = createLight(scene, renderer, quality === "high" ? 4096 : 2048, FAR_M);
+  const surroundings = createSurroundings(extent, quality), facades = createFacadeSet(quality);
+  facades.dress(surroundings);
+  const stones = createStones(quality, facades.redTileRoof);
+  for (const material of stones.all) surroundings.apply(material);
+  const objects = new MeshStandardMaterial({ vertexColors: true });
+  surroundings.apply(objects, { look: true });
+  const vehicleGlass = new MeshStandardMaterial({ color: "#0f171b", roughness: 0.06, transparent: true, opacity: 0.46, depthWrite: false });
+  surroundings.apply(vehicleGlass);
+  const kit: Kit = { quality, surroundings, facades, stones, objects, vehicleGlass };
+  const beyond = new Mesh(new CircleGeometry(FAR_M, 48).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: "#a39a7c", roughness: 1 }));
+  beyond.position.y = extent.lowest - 4;
+  scene.add(beyond);
+
+  const districts: District[] = [];
+  const plan = joinPlans([]);
+  let colours: ((index: number) => Rgb) | null = null, isShown = true, night = 0;
+  let work: { district: District; steps: Generator<void, void> } | null = null;
+
+  const add = (own: City, isFirst: boolean): District => {
+    const last = districts[districts.length - 1], first = last ? last.first + last.city.buildings.length : 0;
+    // A copy, because the caller's city takes in the areas that come later.
+    const district = createDistrict({ ...own }, first, kit, isFirst ? guests : undefined);
+    districts.push(district);
+    Object.assign(plan, joinPlans(districts));
+    scene.add(district.group);
+    if (colours) paintOne(district);
+    district.showWallThings(isShown);
+    return district;
+  };
+  const paintOne = (district: District): void => { const { first } = district, all = colours; district.paint(all && ((index) => all(first + index))); };
+  const warm = new WeakSet<object>();
+  /** After a step up or down: the new things need the hour, a place in the picture and their shadows. */
+  const settle = (district: District): void => {
+    district.life?.setNight(night);
+    seenDistance = 0;
+  };
+  const start = add(city, true);
+  for (let i = 1; i < STAGES.length; i++) for (const _ of start.rise()) { /* The first area is there before the first picture. */ }
+
+  /** Areas that could not be built further. They stay as they are, and the rest of the map goes on. */
+  const stuck = new WeakSet<District>();
+  const wish = (district: District): number => {
+    const away = distanceTo(groundRect(district.city.terrain), camera.position.x, camera.position.z), now = STAGES.indexOf(district.stage);
+    const within = (reach: number, stage: number): boolean => away < reach + (now >= stage ? SLACK_M : 0);
+    const wanted = within(NEAR_M[quality], 2) ? 2 : within(STANDING_M[quality], 1) ? 1 : 0;
+    return stuck.has(district) ? Math.min(now, wanted) : wanted;
+  };
+  /** Puts away what is far and builds what is near, a few milliseconds at a time. */
+  const build = (): void => {
+    for (const district of districts) if (work?.district !== district && STAGES.indexOf(district.stage) > wish(district)) { district.fall(); settle(district); }
+    const until = performance.now() + WORK_MS;
+    do {
+      if (!work) {
+        const district = districts.find((one) => STAGES.indexOf(one.stage) < wish(one));
+        if (!district) return;
+        work = { district, steps: district.rise() };
+      }
+      const { district, steps } = work;
+      try {
+        if (steps.next().done) { settle(district); work = null; }
+      } catch (error) {
+        console.error(error);
+        stuck.add(district);
+        work = null;
+      }
+    } while (performance.now() < until);
+  };
+
+  const looking = new Vector3(), seenLooking = new Vector3(), seenTarget = new Vector3();
+  let seenDistance = 0, reachShare = 1;
+  return {
+    scene, camera, renderer, plan,
+    paint: (colourOf) => { colours = colourOf; districts.forEach(paintOne); },
+    pickBuilding: (raycaster) => {
+      const hits = districts.flatMap(({ standing, first }) => { const hit = standing?.buildings.pick(raycaster); return hit ? [{ index: first + hit.index, distance: hit.distance }] : []; });
+      return hits.sort((a, b) => a.distance - b.distance)[0]?.index ?? null;
+    },
+    pickLandmark: (raycaster) => {
+      const hits = districts.flatMap(({ standing, first }): LandmarkHit[] => {
+        const hit = standing?.landmarks.pick(raycaster);
+        return hit ? [{ ...hit, building: hit.building === null ? null : first + hit.building }] : [];
+      });
+      return hits.sort((a, b) => a.distance - b.distance)[0] ?? null;
+    },
+    solids: () => districts.flatMap(({ standing }) => (standing ? [standing.buildings.group, standing.landmarks.group] : [])),
+    setHour: (hour) => {
+      const mood = light.setHour(hour);
+      night = mood.night;
+      facades.setNight(night);
+      stones.setNight(night);
+      surroundings.setNight(night);
+      for (const { life } of districts) life?.setNight(night);
+      renderer.toneMappingExposure = mood.exposure;
+    },
+    showWallThings: (next) => {
+      isShown = next;
+      for (const district of districts) district.showWallThings(next);
+      seenDistance = 0;
+    },
+    simplify: () => {
+      if (reachShare <= 0.35) return;
+      reachShare = Math.max(0.35, reachShare * 0.7);
+      seenDistance = 0;
+    },
+    relight: () => { seenDistance = 0; },
+    addArea: (own) => { add(own, false); },
+    isBuilding: () => work !== null || districts.some((district) => STAGES.indexOf(district.stage) !== wish(district)),
+    tick: (seconds, target) => {
+      build();
+      camera.getWorldDirection(looking);
+      const distance = camera.position.distanceTo(target);
+      const isStale = seenDistance === 0 || seenTarget.distanceTo(target) > seenDistance * 0.22 || Math.abs(distance / seenDistance - 1) > 0.25
+        || seenLooking.dot(looking) < STALE_TURN;
+      if (isStale) {
+        for (const district of districts) district.look(camera.position, looking, reachShare);
+        light.follow(target, camera.position);
+        renderer.shadowMap.needsUpdate = true;
+        seenDistance = distance;
+        seenTarget.copy(target);
+        seenLooking.copy(looking);
+      }
+      light.centre(camera.position);
+      for (const { life, city: own, first } of districts) {
+        // The real buses run in the first area. Their names and times show from far away, so there everything goes on.
+        const isHost = guests !== undefined && first === 0;
+        if (!life && isHost) guests.step();
+        if (!life) continue;
+        life.group.visible = isHost || distanceTo(groundRect(own.terrain), target.x, target.z) < LIVELY_M;
+        if (!life.group.visible) continue;
+        if (!warm.has(life)) for (let i = 0; i < WARM_UP_STEPS; i++) life.step(0.25, target);
+        warm.add(life);
+        life.step(seconds, target);
+      }
+      surroundings.blow(seconds);
+    },
+  };
+}
+
+/** Plain unlit material for lines and outlines that must stay readable day and night. */
+export const markerMaterial = (colour: string): MeshBasicMaterial =>
+  new MeshBasicMaterial({ color: colour, toneMapped: false, fog: false });
