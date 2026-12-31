@@ -2,7 +2,7 @@ Sources and licences of this page
 
 Buildings, streets and other mapped things
   (c) OpenStreetMap contributors, through Overture Maps Foundation. Open Database License (ODbL) 1.0.
-  243 of the building outlines: Microsoft Global ML Building Footprints, through Overture Maps. ODbL.
+  467 of the building outlines: Microsoft Global ML Building Footprints, through Overture Maps. ODbL.
   The files derived from them, in the folder "data", are offered under the same licence:
   https://opendatacommons.org/licenses/odbl/1-0/
   https://www.openstreetmap.org/copyright
