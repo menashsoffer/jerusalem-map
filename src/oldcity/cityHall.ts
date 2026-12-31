@@ -57,7 +57,7 @@ const bayOpenings = (length: number, bays: number): Opening[] => {
   const openings: Opening[] = [];
   for (let i = 0; i < bays; i++) {
     const mid = ((i + 0.5) * length) / bays;
-    openings.push({ at: mid, sill: 0.08, wide: 5, tall: 6, head: "flat", fill: "none", deep: 0.42 });
+    openings.push({ at: mid, sill: 0.08, wide: 5, tall: 6, head: "flat", fill: "dark", deep: 0.42 });
     for (const shift of [-1.35, 1.35]) openings.push({ at: mid + shift, sill: 6.55, wide: 2.2, tall: 8.2, head: "flat", fill: "window", deep: 0.22, hasSill: true });
   }
   return openings;
