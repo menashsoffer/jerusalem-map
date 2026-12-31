@@ -50,7 +50,17 @@ describe("the opening", () => {
     fresh.camera.position.copy(IN_CENTRE).add(new Vector3(0, 60, 40));
     expect(fresh.isBuilding()).toBe(true);
     let pictures = 0;
-    while (fresh.isBuilding() && pictures < 200) { fresh.tick(0, IN_CENTRE); pictures++; }
+    const lifeOf = (): Object3D | undefined => meshes(own).find((mesh) => mesh instanceof InstancedMesh && mesh.castShadow && mesh.parent !== own.children[1])?.parent ?? undefined;
+    let hasShadows = false;
+    while (fresh.isBuilding() && pictures < 200) {
+      renderer.shadowMap.needsUpdate = false;
+      fresh.tick(0, IN_CENTRE);
+      pictures++;
+      if (pictures === 1) expect(meshes(own).length).toBe(before);
+      if (renderer.shadowMap.needsUpdate && lifeOf()?.visible) hasShadows = true;
+    }
+    // The posts of the traffic lights appear with cars and people, so their shadows have to be drawn again then.
+    expect(hasShadows).toBe(true);
     // One piece for each picture at the most, and then the traffic that is played before anyone sees it.
     expect(pictures).toBeGreaterThan(10);
     expect(pictures).toBeLessThan(200);

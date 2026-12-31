@@ -99,7 +99,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
   const paintOne = (district: District): void => { const { first } = district, all = colours; district.paint(all && ((index) => all(first + index))); };
   /** Steps of the warm-up that each area has behind it. */
   const warm = new WeakMap<object, number>();
-  let isWarming = false;
+  let isWarming = false, hasDrawn = false;
   /** After a step up or down: the new things need the hour, a place in the picture and their shadows. */
   const settle = (district: District): void => {
     district.life?.setNight(night);
@@ -178,7 +178,9 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
     addArea: (own) => { add(own, false); },
     isBuilding: () => work !== null || isWarming || districts.some((district) => STAGES.indexOf(district.stage) !== wish(district)),
     tick: (seconds, target) => {
-      build();
+      // Nothing holds up the very first picture.
+      if (hasDrawn) build();
+      hasDrawn = true;
       camera.getWorldDirection(looking);
       const distance = camera.position.distanceTo(target);
       const isStale = seenDistance === 0 || seenTarget.distanceTo(target) > seenDistance * 0.22 || Math.abs(distance / seenDistance - 1) > 0.25
@@ -205,6 +207,8 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
           for (let i = 0; i < WARM_UP_AT_ONCE; i++) life.step(0.25, target);
           warm.set(life, done + WARM_UP_AT_ONCE);
           isWarming = true;
+          // They show from the next picture on, and their shadows with them.
+          if (done + WARM_UP_AT_ONCE >= WARM_UP_STEPS) seenDistance = 0;
           life.group.visible = false;
           continue;
         }
