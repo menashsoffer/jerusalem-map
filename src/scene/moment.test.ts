@@ -2,7 +2,7 @@ import { ShaderChunk } from "three";
 import { describe, expect, it } from "vitest";
 import { HAZE, hazeAt, useHaze } from "./haze";
 import { moodOf } from "./light";
-import { momentOf } from "./moment";
+import { momentOf, readChoice, shownHour, sunHours } from "./moment";
 import { isLit, litShare } from "./windowLight";
 
 const at = (text: string): ReturnType<typeof momentOf> => momentOf("now", Date.parse(text));
@@ -16,6 +16,28 @@ describe("the light of a moment", () => {
     expect(at("2026-12-31T10:30Z").clock).toBe(12.5);
     expect(at("2027-07-01T10:30Z").clock).toBe(13.5);
     expect(at("2026-12-31T22:15Z").clock).toBe(0.25);
+  });
+
+  it("shows any hour of today in Jerusalem, in summer and in winter, and never moves with the time of the choice", () => {
+    for (const day of ["2026-12-31", "2027-07-01"]) for (const hour of [0, 4.25, 9.5, 12, 16.75, 18.25, 23.75]) {
+      const early = momentOf(hour, Date.parse(`${day}T00:30Z`)), late = momentOf(hour, Date.parse(`${day}T19:45Z`));
+      expect(early.clock).toBe(hour);
+      expect(late.clock).toBe(hour);
+      expect(Math.abs(early.from[0] - late.from[0])).toBeLessThan(0.5);
+    }
+    expect(momentOf(12, Date.parse("2026-12-31T22:30Z")).mix.day).toBe(1);
+    expect(momentOf(24, Date.parse("2026-12-31T10:00Z"))).toMatchObject({ clock: 0, mix: { night: 1 } });
+  });
+  it("stands on the bar where the light is", () => {
+    const sun = sunHours(Date.parse("2026-12-31T10:30Z"));
+    expect(sun.clock).toBe(12.5);
+    expect(sun.rise).toBeCloseTo(6 + 37 / 60, 1);
+    expect(sun.set).toBeCloseTo(16 + 45 / 60, 1);
+    expect([shownHour("now", sun), shownHour("day", sun), shownHour("sunset", sun), shownHour("night", sun), shownHour(18.25, sun)]).toEqual([12.5, 13, sun.set, 20, 18.25]);
+  });
+  it("reads only what it wrote", () => {
+    for (const choice of ["now", "day", "sunset", "night", 0, 0.25, 9.5, 18.75, 24]) expect(readChoice(String(choice))).toBe(choice);
+    for (const text of ["", "noon", "-1", "24.25", "25", "1e1", "9.3", " 9", "NaN", "9.50"]) expect(readChoice(text), text).toBeNull();
   });
 
   it("comes from the east in the morning, from the south at noon and from the west in the evening", () => {

@@ -1,14 +1,13 @@
 import type { State } from "../app/parts";
-import type { HourChoice } from "../scene/moment";
+import { shownHour, type HourChoice, type SunHours } from "../scene/moment";
 import { el, icon, type IconName } from "./dom";
+import { createHourBar } from "./hourBar";
 
 export type PartId = "people" | "traffic" | "riders" | "buses" | "street" | "weather";
 export const PARTS: readonly (readonly [id: PartId, name: string, icon: IconName])[] = [
   ["people", "אנשים", "crowd"], ["traffic", "תנועה", "car"], ["riders", "נוסעים", "rider"], ["buses", "אוטובוסים בשידור חי", "bus"], ["street", "עצים ורחוב", "tree"], ["weather", "מזג אוויר עכשיו", "weather"],
 ];
 const WORDS: Record<State, string> = { off: "כבוי", loading: "נטען", on: "דולק", failed: "לא נטען, לנסות שוב" };
-/** "now" is the real light over Jerusalem. */
-export const HOURS: readonly (readonly [hour: HourChoice, name: string])[] = [["now", "עכשיו"], ["day", "יום"], ["sunset", "שקיעה"], ["night", "לילה"]];
 /** As long as the closing movement in styles.css. */
 const CLOSE_MS = 190;
 
@@ -16,7 +15,7 @@ export interface SettingsMenu {
   gear: HTMLElement;
   menu: HTMLElement;
   /** Draws what is really on. A press alone changes nothing in the menu. */
-  show(stateOf: (id: PartId) => State, hour: HourChoice): void;
+  show(stateOf: (id: PartId) => State, hour: HourChoice, sun: SunHours): void;
   close(): void;
 }
 
@@ -35,9 +34,8 @@ export function createSettingsMenu({ foot, onPart, onAll, onHour }: Tools): Sett
       el("span", { className: "picture" }, icon(picture)), el("span", { className: "name" }, name, el("small", {}, "לנסות שוב")), el("span", { className: "pill" }, el("i", {}, el("b"))));
     return { id, name, row };
   });
-  const hours = HOURS.map(([hour, name]) => ({ hour, button: el("button", { type: "button", onclick: () => onHour(hour) }, name) }));
-  const hourBar = el("div", { className: "hours", role: "group", ariaLabel: "שעה" }, ...hours.map(({ button }) => button));
-  const menu = el("section", { id: "settings", role: "dialog", ariaLabel: "הגדרות", hidden: true }, all, el("div", {}, ...rows.map(({ row }) => row)), hourBar, foot);
+  const hours = createHourBar(onHour);
+  const menu = el("section", { id: "settings", role: "dialog", ariaLabel: "הגדרות", hidden: true }, all, el("div", {}, ...rows.map(({ row }) => row)), hours.node, foot);
   let closing = 0;
 
   const open = (): void => {
@@ -68,7 +66,7 @@ export function createSettingsMenu({ foot, onPart, onAll, onHour }: Tools): Sett
 
   return {
     gear, menu, close,
-    show: (stateOf, hour) => {
+    show: (stateOf, hour, sun) => {
       for (const { id, name, row } of rows) {
         const state = stateOf(id);
         states.set(id, state);
@@ -77,7 +75,7 @@ export function createSettingsMenu({ foot, onPart, onAll, onHour }: Tools): Sett
         row.ariaLabel = `${name}, ${WORDS[state]}`;
       }
       allText.data = isAllOn() ? "לכבות הכול" : "להדליק הכול";
-      for (const { hour: own, button } of hours) button.ariaPressed = String(own === hour);
+      hours.show(hour === "now", shownHour(hour, sun), sun);
     },
   };
 }

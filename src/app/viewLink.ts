@@ -1,5 +1,5 @@
 // An address that opens the map at one place. Written by Muse for this map.
-import type { HourChoice } from "../scene/moment";
+import { readChoice, type HourChoice } from "../scene/moment";
 
 export interface Seen {
   /** What is looked at, or where somebody stands. Metres, x east, z south. */
@@ -12,7 +12,6 @@ export interface Seen {
 }
 export const ON_FOOT_M = 2;
 
-const LIGHTS: readonly HourChoice[] = ["now", "day", "sunset", "night"];
 const BUILDING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/\d{1,2})?$/i;
 const FARTHEST_M = 20_000, LONGEST = 110, STEEPEST = 1.6;
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
@@ -24,7 +23,7 @@ const angle = (value: number): string => String(Number(value.toFixed(2)) + 0);
 /** Only the place and the view go in: no name, nothing about a building but its number, and nothing about who sends it. */
 export function toLink({ x, z, distance, yaw, tilt, building, light }: Seen): string {
   const view = [place(x), place(z), Math.round(clamp(distance, 1, 10_000)), angle(Math.atan2(Math.sin(yaw), Math.cos(yaw))), angle(clamp(tilt, -STEEPEST, STEEPEST))].join(",");
-  return `#v=${view}${building !== undefined && BUILDING_ID.test(building) ? `&b=${building}` : ""}${light ? `&l=${light}` : ""}`;
+  return `#v=${view}${building !== undefined && BUILDING_ID.test(building) ? `&b=${building}` : ""}${light === undefined ? "" : `&l=${light}`}`;
 }
 
 /** Null for anything that is not a good link. */
@@ -36,10 +35,10 @@ export function fromLink(hash: string): Seen | null {
   if (Math.abs(x) > FARTHEST_M || Math.abs(z) > FARTHEST_M || distance <= 0 || distance > 10_000 || Math.abs(yaw) > 3.15 || Math.abs(tilt) > STEEPEST) return null;
   const seen: Seen = { x, z, distance, yaw, tilt };
   for (const part of more) {
-    const [key, value = "", ...rest] = part.split("="), light = LIGHTS.find((one) => one === value);
+    const [key, value = "", ...rest] = part.split("="), light = key === "l" ? readChoice(value) : null;
     if (rest.length > 0) return null;
     if (key === "b" && seen.building === undefined && BUILDING_ID.test(value)) seen.building = value;
-    else if (key === "l" && seen.light === undefined && light) seen.light = light;
+    else if (key === "l" && seen.light === undefined && light !== null) seen.light = light;
     else return null;
   }
   return seen;

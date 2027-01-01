@@ -12,7 +12,7 @@ import { withBusStreets } from "../live/busRoads";
 import { createBusFeed, fetchJson, type Feed } from "../live/busFeed";
 import { createLiveBuses, type Recording } from "../live/liveBuses";
 import type { HillsFile } from "../scene/hills";
-import { momentOf, type HourChoice } from "../scene/moment";
+import { momentOf, sunHours, type HourChoice } from "../scene/moment";
 import { LANDMARKS, type LandmarkName } from "../landmarks/facts";
 import type { Extent } from "../scene/surroundings";
 import { groundAt, groundRect, terrainGeometry } from "../scene/terrain";
@@ -397,14 +397,19 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     modeBar.append(button);
   }
   const light = (): void => { world.show(momentOf(hour, Date.now())); view.relight(); };
+  let asked = 0;
+  // A finger on the bar asks more often than pictures are drawn.
   const setHour = (next: HourChoice): void => {
     hour = next;
-    keepHour(next);
-    light();
-    showSettings();
+    asked ||= requestAnimationFrame(() => {
+      asked = 0;
+      keepHour(hour);
+      light();
+      showSettings();
+    });
   };
   // The real light moves on by itself. A page that was hidden catches up when somebody comes back to it.
-  const followSun = (): void => { if (hour === "now" && !document.hidden) light(); };
+  const followSun = (): void => { if (hour === "now" && !document.hidden) { light(); showSettings(); } };
   setInterval(followSun, FOLLOW_SUN_MS);
   document.addEventListener("visibilitychange", followSun);
   const motionButton = el("button", { type: "button", className: "round" });
@@ -450,7 +455,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const switchAll = (ids: Iterable<PartId>, isOn: boolean): void => { for (const id of ids) void parts.set(id, isOn); };
   const settings = createSettingsMenu({ foot: canShare ? shareButton(urlOfView, isPhone) : null, onPart: (id, isOn) => { void parts.set(id, isOn); }, onAll: (isOn) => switchAll(PARTS.map(([id]) => id), isOn), onHour: setHour });
   const showSettings = (): void => {
-    settings.show(stateOf, hour);
+    settings.show(stateOf, hour, sunHours(Date.now()));
     // There is only something to stop while something goes, and trees sway too.
     const isAny = BUILT.some(isOnish) || weather.isFalling();
     motionButton.hidden = !isAny;
@@ -485,7 +490,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   /** A view that somebody sent. Its light is only for this visit. An area that is still on its way takes it up again, unless the person has moved on. */
   let sent: Seen | null = null;
   const open = ({ x, z, distance, yaw, tilt, building, light: sentHour }: Seen): void => {
-    if (sentHour && sentHour !== hour) { hour = sentHour; light(); showSettings(); }
+    if (sentHour !== undefined && sentHour !== hour) { hour = sentHour; light(); showSettings(); }
     const index = building === undefined ? -1 : city.buildings.findIndex(({ id }) => id === building);
     select(index >= 0 ? index : null);
     const inside = keepInside(land.grounds, x, z, WALK_EDGE_M), isOnMap = inside.x === x && inside.z === z;
