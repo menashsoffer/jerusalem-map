@@ -2,7 +2,7 @@ import "./styles.css";
 import { startApp } from "./app/app";
 import { AREAS, LOWEST_M, unionOf, type Area } from "./data/areas";
 import { loadCity, type City } from "./data/cityData";
-import { insidePage } from "./data/pageFiles";
+import { dataFile, insidePage } from "./data/pageFiles";
 import { fetchJson } from "./live/busFeed";
 import type { HillsFile } from "./scene/hills";
 import { need } from "./ui/dom";
@@ -40,7 +40,7 @@ async function start(): Promise<void> {
 }
 
 async function loadHills(): Promise<HillsFile> {
-  return (insidePage("hills") ?? await fetchJson("./data/hills.json", 20_000)) as HillsFile;
+  return (insidePage("hills") ?? await fetchJson(dataFile("hills"), 20_000)) as HillsFile;
 }
 
 /** The other areas come one after the other while the first one is already in use. Without them the map still works. */

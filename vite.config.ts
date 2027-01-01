@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
+import { dataVersion } from "./tools/data_version.mjs";
 
 /** Puts the script and styles inside index.html, so the page opens anywhere with only its data files beside it. */
 const singlePage = (): Plugin => ({
@@ -27,4 +28,4 @@ const singlePage = (): Plugin => ({
 });
 
 // Relative paths, so the built folder works from any address.
-export default defineConfig({ base: "./", plugins: [singlePage()], build: { target: "es2022", chunkSizeWarningLimit: 900 } });
+export default defineConfig({ base: "./", plugins: [singlePage()], define: { __DATA_VERSION__: JSON.stringify(dataVersion()) }, build: { target: "es2022", chunkSizeWarningLimit: 900 } });

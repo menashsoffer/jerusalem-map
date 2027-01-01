@@ -4,7 +4,7 @@ import { AREAS } from "../data/areas";
 import { createDemoCity, type DemoCity, type Place } from "../data/demoCity";
 import { distanceToLine } from "../data/geometry";
 import { joinCity } from "../data/joinCity";
-import { insidePage } from "../data/pageFiles";
+import { dataFile, insidePage } from "../data/pageFiles";
 import { createRoofFinder } from "../data/roofs";
 import type { RuleId } from "../findings/findContradictions";
 import { withBusStreets } from "../live/busRoads";
@@ -68,7 +68,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   stage.append(renderer.domElement);
   let feed: Feed;
-  const buses = createLiveBuses(withBusStreets(city), (onFixes) => (feed = createBusFeed({ fetchJson, now: Date.now, onFixes })), async () => (insidePage("buses") ?? await fetchJson("./data/buses.json", 20_000)) as Recording, undefined, city.street.stops);
+  const buses = createLiveBuses(withBusStreets(city), (onFixes) => (feed = createBusFeed({ fetchJson, now: Date.now, onFixes })), async () => (insidePage("buses") ?? await fetchJson(dataFile("buses"), 20_000)) as Recording, undefined, city.street.stops);
   /** What is built now. Everything starts switched off, and the choices of this person follow after the first picture. */
   const extras: Extras = { street: false, people: false, traffic: false, riders: false, buses: false };
   const world = createWorld(city, renderer, isPhone ? "low" : "high", buses.guests, extent, extras);
@@ -282,7 +282,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   /** A card, a street or the tour is open. What arrives late from the network leaves it alone. */
   const isBusy = (): boolean => tour.isOpen() || document.body.classList.contains("has-card") || panel.querySelector(".street") !== null;
   const shelters = createShelterLayer(stage, {
-    load: async () => insidePage("shelters") ?? await fetchJson("./data/shelters.json", 20_000),
+    load: async () => insidePage("shelters") ?? await fetchJson(dataFile("shelters"), 20_000),
     groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, isWalking: view.isWalking,
     onFew: (all) => { if (!view.isWalking() && !isBusy()) showShelters(looksAlong(screenNow()) ? densest(all, UPRIGHT_PART_M) : all, { x: 0, z: 1 }); },
     onState: () => {
@@ -295,7 +295,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     onPress: (members) => { if (view.isWalking()) return; if (members.length > 1) showShelters(members); else view.flyTo(members[0].x, members[0].z); },
   });
   const areas = createAreaLayer({
-    load: (layer) => Promise.all(AREAS.map(async ({ folder }) => insidePage(folder + layer) ?? await fetchJson(`./data/${folder}${layer}.json`, 20_000))),
+    load: (layer) => Promise.all(AREAS.map(async ({ folder }) => insidePage(folder + layer) ?? await fetchJson(dataFile(folder + layer), 20_000))),
     onState: (hadCard) => {
       if (mode !== "heat" || tour.isOpen()) return;
       showLayer();
