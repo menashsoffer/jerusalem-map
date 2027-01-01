@@ -91,6 +91,7 @@ export function createLight(scene: Scene, renderer: WebGLRenderer, shadowSize: n
     room.add(copy.mesh);
     const mirror = generator.fromScene(room, 0.02, 1, 200);
     generator.dispose();
+    copy.dispose();
     mirrors.set(key, mirror);
     return mirror.texture;
   };

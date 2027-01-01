@@ -36,8 +36,8 @@ export interface World {
   clearAir(isData: boolean): void;
   /** Balconies and awnings keep their own colours, so they step aside while a layer colours the walls. */
   showWallThings(isShown: boolean): void;
-  /** Draws small things at shorter distances. For devices that cannot keep up. */
-  simplify(): void;
+  /** How far small things are drawn: 2 is as far as they should be, less is for devices that cannot keep up. */
+  setDetail(detail: 0 | 1 | 2): void;
   /** Computes shadows and nearby details again before the next frame. */
   relight(): void;
   /** Call before every frame. Details and shadows follow the view; traffic moves when `seconds` is above 0. */
@@ -51,6 +51,8 @@ export interface World {
 }
 
 const FAR_M = 9000;
+/** How much is left of the distance of small things at each level of detail. */
+const REACH_SHARE = [0.35, 0.65, 1] as const;
 /** Steps of traffic played before cars and people are shown, so that the streets start out busy. A few at a time, so that the picture does not stop. */
 const WARM_UP_STEPS = 40, WARM_UP_AT_ONCE = 5;
 const STALE_TURN = Math.cos((14 * Math.PI) / 180);
@@ -201,9 +203,9 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
       for (const district of districts) district.showWallThings(next);
       seenDistance = 0;
     },
-    simplify: () => {
-      if (reachShare <= 0.35) return;
-      reachShare = Math.max(0.35, reachShare * 0.7);
+    setDetail: (detail) => {
+      if (reachShare === REACH_SHARE[detail]) return;
+      reachShare = REACH_SHARE[detail];
       seenDistance = 0;
     },
     relight: () => { seenDistance = 0; },
