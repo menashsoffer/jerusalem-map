@@ -14,6 +14,10 @@ export interface Surroundings {
   /** Moves the wind on. Not called while movement is paused, so everything stands still. */
   blow(seconds: number): void;
   setNight(amount: number): void;
+  /** How wet the ground is and how much snow lies on whatever faces the sky, 0 to 1. */
+  setWeather(wet: number, snow: number): void;
+  /** The same two numbers, for materials that are not dressed here. */
+  weather: { cityWet: { value: number }; citySnow: { value: number } };
   /** Takes in the houses, lamps and ground of an area. Before that its streets count as open and unlit. */
   fill(city: City, moreLights?: readonly Glow[]): void;
 }
@@ -105,6 +109,13 @@ function addLight(glows: readonly Glow[], { minX, minZ, cell, cols, rows }: Grid
   }
 }
 
+/** Rain darkens stone and makes the ground shine. Snow lies only on what faces the sky, so the walls stay stone. */
+export const WEATHERED = `if (cityWet + citySnow > 0.0) {
+  float toSky = smoothstep(0.55, 0.9, inverseTransformDirection(normal, viewMatrix).y);
+  diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - cityWet * mix(0.12, 0.36, toSky)), vec3(0.86, 0.88, 0.92), citySnow * toSky * 0.92);
+  roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.3), cityWet * toSky * 0.7 * (1.0 - citySnow));
+}`;
+
 export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "low"): Surroundings {
   const base = lowest + MIDDLE_M;
   const cell = quality === "high" ? 2.5 : 4, { minX, minZ } = rect;
@@ -118,7 +129,9 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
   map.wrapS = map.wrapT = ClampToEdgeWrapping;
   map.needsUpdate = true;
 
+  const weather = { cityWet: { value: 0 }, citySnow: { value: 0 } };
   const uniforms = {
+    ...weather,
     cityMap: { value: map }, cityCorner: { value: new Vector2(minX, minZ) },
     citySize: { value: new Vector2(cols * cell, rows * cell) }, cityBase: { value: base }, cityNight: { value: 0 }, cityTime: { value: 0 },
   };
@@ -148,6 +161,8 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
       }
       map.needsUpdate = true;
     },
+    weather,
+    setWeather: (wet, snow) => { weather.cityWet.value = wet; weather.citySnow.value = snow; },
     setNight: (amount) => { uniforms.cityNight.value = amount; },
     blow: (seconds) => { uniforms.cityTime.value += seconds; },
     apply: (material, { look = false, grain = false, lamplit = false, wind } = {}) => {
@@ -163,8 +178,9 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
             vCity = (modelMatrix * cityPoint).xyz;`);
         shader.fragmentShader = shader.fragmentShader
           .replace("#include <common>", `#include <common>
-            uniform sampler2D cityMap; uniform vec2 cityCorner; uniform vec2 citySize; uniform float cityBase; uniform float cityNight;
+            uniform sampler2D cityMap; uniform vec2 cityCorner; uniform vec2 citySize; uniform float cityBase; uniform float cityNight; uniform float cityWet; uniform float citySnow;
             varying vec3 vCity;\n${look ? "varying vec4 vLook;" : ""}`)
+          .replace("#include <lights_physical_fragment>", `${WEATHERED}\n#include <lights_physical_fragment>`)
           .replace("#include <aomap_fragment>", `
             vec3 outward = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
             vec3 around = texture2D(cityMap, (vCity.xz + outward.xz * ${OUT_OF_WALL_M.toFixed(1)} - cityCorner) / citySize).rgb;

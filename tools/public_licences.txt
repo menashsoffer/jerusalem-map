@@ -35,6 +35,9 @@ Bus positions and line names
   Israeli Ministry of Transport, through Open Bus Stride of the Public Knowledge Workshop (hasadna.org.il).
   No explicit licence for these data was found.
 
+Weather now (not in the page: the browser asks for it while the weather is switched on)
+  Open-Meteo, CC BY 4.0, https://open-meteo.com/ Turned into sky, light, rain and snow by this map.
+
 How common each kind and colour of car is
   Shares counted from the open vehicle register of the Israeli Ministry of Transport. No records are included.
 
@@ -77,6 +80,30 @@ EZ-Tree licence
 MIT License
 
 Copyright (c) 2024 Daniel Greenheck
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Living Boston licence (the reading of the weather)
+
+MIT License
+
+Copyright (c) 2026 Living Boston contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

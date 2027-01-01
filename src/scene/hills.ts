@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial } from "three";
+import { WEATHERED, type Surroundings } from "./surroundings";
 
 /** public/data/hills.json: whole metres above the sea, row by row from the north-west. See tools/build_hills.py. */
 export interface HillsFile { minX: number; minZ: number; step: number; cols: number; heights: readonly number[] }
@@ -32,12 +33,13 @@ export function hillsGeometry({ minX, minZ, step, cols, heights }: HillsFile): B
 }
 
 /** The ground around the map up to the horizon. Houses and trees on it are only specks of colour, drawn for looks. */
-export function createHills(file: HillsFile): Mesh {
+export function createHills(file: HillsFile, weather: Surroundings["weather"]): Mesh {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.4 });
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, weather);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec3 vSpot;
+      varying vec3 vSpot; uniform float cityWet; uniform float citySnow;
       float speck(vec2 cell) { vec3 p = fract(vec3(cell.xyx) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float town = smoothstep(5200.0, 2200.0, length(vSpot.xz - vec2(-700.0, 200.0))) * smoothstep(0.35, 0.6, speck(floor(vSpot.xz / 420.0)) * 0.5 + 0.3);
@@ -49,7 +51,8 @@ export function createHills(file: HillsFile): Mesh {
         // From far away single houses would only flicker.
         float near = 1.0 - smoothstep(1500.0, 5000.0, distance(vSpot, cameraPosition));
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.62, 0.55, 0.43), vec3(0.5, 0.42, 0.33), fract(luck * 7.0)), town * mix(0.4, 0.85 * box * step(0.35, luck), near));
-        diffuseColor.rgb *= 1.0 - 0.35 * near * step(0.72, speck(floor(vSpot.xz / 9.0) + 17.0)) * (1.0 - town * box);`);
+        diffuseColor.rgb *= 1.0 - 0.35 * near * step(0.72, speck(floor(vSpot.xz / 9.0) + 17.0)) * (1.0 - town * box);`)
+      .replace("#include <lights_physical_fragment>", `${WEATHERED}\n#include <lights_physical_fragment>`);
   };
   const mesh = new Mesh(hillsGeometry(file), material);
   mesh.name = "hills";

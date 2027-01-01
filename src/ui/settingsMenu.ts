@@ -2,9 +2,9 @@ import type { State } from "../app/parts";
 import type { HourChoice } from "../scene/moment";
 import { el, icon, type IconName } from "./dom";
 
-export type PartId = "people" | "traffic" | "riders" | "buses" | "street";
+export type PartId = "people" | "traffic" | "riders" | "buses" | "street" | "weather";
 export const PARTS: readonly (readonly [id: PartId, name: string, icon: IconName])[] = [
-  ["people", "אנשים", "crowd"], ["traffic", "תנועה", "car"], ["riders", "נוסעים", "rider"], ["buses", "אוטובוסים בשידור חי", "bus"], ["street", "עצים ורחוב", "tree"],
+  ["people", "אנשים", "crowd"], ["traffic", "תנועה", "car"], ["riders", "נוסעים", "rider"], ["buses", "אוטובוסים בשידור חי", "bus"], ["street", "עצים ורחוב", "tree"], ["weather", "מזג אוויר עכשיו", "weather"],
 ];
 const WORDS: Record<State, string> = { off: "כבוי", loading: "נטען", on: "דולק", failed: "לא נטען, לנסות שוב" };
 /** "now" is the real light over Jerusalem. */

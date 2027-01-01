@@ -12,9 +12,12 @@ import { createHills, type HillsFile } from "./hills";
 import { createInView } from "./inView";
 import { createLight } from "./light";
 import type { Moment } from "./moment";
+import type { Weather } from "../data/weather";
+import { createFalling, type Falling } from "./falling";
 import { createFacadeSet } from "./stoneFacade";
 import { createSurroundings, type Extent } from "./surroundings";
 import { groundRect } from "./terrain";
+import { lookOf } from "./weatherLook";
 
 export interface World {
   scene: Scene;
@@ -31,9 +34,11 @@ export interface World {
   solids(): Object3D[];
   /** The light of a moment, and how many windows are lit. Call `relight` after it. */
   show(moment: Moment): void;
+  /** The weather over the city, or null for the fine day that was painted by hand. Call `relight` after it. */
+  setWeather(weather: Weather | null): void;
   /** The ground around the map up to the horizon. Until it is here, flat ground takes its place. */
   addHills(file: HillsFile): void;
-  /** Less haze while a data layer is on, so that its colours stay readable. */
+  /** Less haze and no weather while a data layer is on, so that its colours stay readable. */
   clearAir(isData: boolean): void;
   /** Balconies and awnings keep their own colours, so they step aside while a layer colours the walls. */
   showWallThings(isShown: boolean): void;
@@ -63,6 +68,8 @@ const TURN = (2.5 * Math.PI) / 180, STEP_M = 1.1, STEP_SHARE = 0.03;
 const NEAR_M = { high: 700, low: 350 }, STANDING_M = { high: 4000, low: 2600 }, SLACK_M = 250;
 /** Cars and people of an area move while the view is at most this far from it. */
 const LIVELY_M = 200;
+/** From farther away than this nobody sees single drops. */
+const DROPS_M = 500;
 /** Milliseconds of building between two pictures. A single piece may take longer. */
 const WORK_MS = 8;
 
@@ -169,6 +176,26 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
     } while (performance.now() < until);
   };
 
+  let moment: Moment | null = null, weather: Weather | null = null, isData = false, falling: Falling | null = null;
+  const shine = (): void => {
+    if (!moment) return;
+    const look = weather && !isData ? lookOf(weather) : null, mood = light.show(moment, look);
+    night = mood.night;
+    facades.setNight(night, moment.clock);
+    stones.setNight(night);
+    surroundings.setNight(night);
+    surroundings.setWeather(look?.wet ?? 0, look?.snow ?? 0);
+    for (const district of districts) district.setNight(night);
+    renderer.toneMappingExposure = mood.exposure;
+    if (!falling && look && look.drops + look.snow > 0) {
+      falling = createFalling(quality);
+      scene.add(falling.mesh);
+    }
+    // Most of the wind over Jerusalem comes from the west. The direction itself is not asked for.
+    const wind = (weather?.windKmh ?? 0) / 3.6;
+    falling?.show(look?.drops ?? 0, look?.snow ?? 0, mood.air, [wind, wind * 0.25]);
+  };
+
   const looking = new Vector3(), seenLooking = new Vector3(), seenTarget = new Vector3();
   const inView = createInView(), picture = new Matrix4(), chosenShape = new Matrix4(), chosenLooking = new Vector3(), chosenFrom = new Vector3();
   const isChosenAgain = (distance: number): boolean => chosenLooking.dot(looking) < Math.cos(TURN) || chosenFrom.distanceTo(camera.position) > Math.max(STEP_M, distance * STEP_SHARE)
@@ -190,21 +217,19 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
       return hits.sort((a, b) => a.distance - b.distance)[0] ?? null;
     },
     solids: () => districts.flatMap(({ standing }) => (standing ? [standing.buildings.group, standing.landmarks.group] : [])),
-    clearAir: light.clear,
+    clearAir: (next) => {
+      light.clear(next);
+      if (isData === next) return;
+      isData = next;
+      if (weather) shine();
+    },
+    setWeather: (next) => { weather = next; shine(); },
     addHills: (file) => {
-      const hills = createHills(file);
+      const hills = createHills(file, surroundings.weather);
       scene.add(hills);
       scene.remove(beyond);
     },
-    show: (moment) => {
-      const mood = light.show(moment);
-      night = mood.night;
-      facades.setNight(night, moment.clock);
-      stones.setNight(night);
-      surroundings.setNight(night);
-      for (const district of districts) district.setNight(night);
-      renderer.toneMappingExposure = mood.exposure;
-    },
+    show: (next) => { moment = next; shine(); },
     showWallThings: (next) => {
       isShown = next;
       for (const district of districts) district.showWallThings(next);
@@ -271,6 +296,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
         life.step(seconds, target);
       }
       surroundings.blow(seconds);
+      falling?.step(seconds, distance < DROPS_M);
     },
   };
 }
