@@ -13,20 +13,24 @@ import type { Hour } from "../scene/light";
 import { LANDMARKS, type LandmarkName } from "../landmarks/facts";
 import type { Extent } from "../scene/surroundings";
 import { groundAt, groundRect, terrainGeometry } from "../scene/terrain";
+import type { Extras } from "../scene/district";
 import { createWorld } from "../scene/world";
 import { buildingCard, buildingTitle, landmarkCard } from "../ui/buildingCard";
 import { el, icon, need, type IconName } from "../ui/dom";
 import { cleanedAgo, findingsPanel, heatPanel, introPanel, routePanel, servicesPanel, type FoundItem, type HeatKind, type ServiceLayers } from "../ui/panels";
 import { searchBox } from "../ui/search";
+import { createSettingsMenu, PARTS, type PartId } from "../ui/settingsMenu";
 import { shelterSwitch } from "../ui/shelterCard";
 import { fitDistance, looksAlong, pictureOf, type Screen } from "../tour/fit";
 import { findStories, type Spot, type Step } from "../tour/stories";
 import { createTour } from "../tour/tour";
 import { createBusLayer } from "./busLayer";
+import { keepChoices as rememberParts, readChoices } from "./choices";
 import { createLabels, type Label } from "./labels";
 import { FLAGGED, HEAT_CELL_M, heatLayer, hideBelow, listFindings, QUIET } from "./layers";
 import { cityNames } from "./names";
 import { createOverlays } from "./overlays";
+import { createParts, type State } from "./parts";
 import { createShelterLayer, densest } from "./shelterLayer";
 import { planSurvey, suggestStops, surveyStart, type Survey } from "./survey";
 import { streetView } from "./streetView";
@@ -37,7 +41,6 @@ type Mode = "info" | "findings" | "heat" | "services" | "route";
 const MODES: Record<Mode, readonly [IconName, string]> = {
   info: ["building", "מבנים"], findings: ["alert", "סתירות"], heat: ["heat", "מפות חום"], services: ["services", "שירותים"], route: ["route", "סוקרים"],
 };
-const HOURS: Record<Hour, string> = { day: "יום", sunset: "שקיעה", night: "לילה" };
 const STREET_TAP_M = 9;
 const DEFAULT_STOPS = 10;
 const WALK_NAMES_M = 110;
@@ -61,7 +64,9 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   stage.append(renderer.domElement);
   let feed: Feed;
   const buses = createLiveBuses(withBusStreets(city), (onFixes) => (feed = createBusFeed({ fetchJson, now: Date.now, onFixes })), async () => (insidePage("buses") ?? await fetchJson("./data/buses.json", 20_000)) as Recording, undefined, city.street.stops);
-  const world = createWorld(city, renderer, isPhone ? "low" : "high", buses.guests, extent);
+  /** What is built now. Everything starts switched off, and the choices of this person follow after the first picture. */
+  const extras: Extras = { street: false, people: false, traffic: false, riders: false, buses: false };
+  const world = createWorld(city, renderer, isPhone ? "low" : "high", buses.guests, extent, extras);
   // Holy places and parts of landmarks get no invented findings and no invented kindergartens.
   const invent = (): { demo: DemoCity; found: FoundItem[] } => {
     const made = createDemoCity(city), kept = { ...made, places: made.places.filter(({ building }) => world.plan.isCounted(building)) };
@@ -305,25 +310,56 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     button.dataset.mode = key;
     modeBar.append(button);
   }
-  const hourButton = el("button", { type: "button", className: "round", ariaLabel: "שעת היום" }, icon("day"));
   const setHour = (next: Hour): void => {
     hour = next;
     world.setHour(next);
     view.relight();
-    hourButton.replaceChildren(icon(next));
-    hourButton.title = HOURS[next];
+    showSettings();
   };
-  hourButton.onclick = () => setHour(hour === "day" ? "sunset" : hour === "sunset" ? "night" : "day");
   const motionButton = el("button", { type: "button", className: "round" });
-  const setMotion = (isMoving: boolean): void => {
-    view.setMotion(isMoving);
+  let isMoving = true;
+  const setMotion = (next: boolean): void => {
+    isMoving = next;
     buses.setPaused(!isMoving);
+    showSettings();
     motionButton.replaceChildren(icon(isMoving ? "pause" : "play"));
     motionButton.title = motionButton.ariaLabel = isMoving ? "עצירת התנועה" : "הפעלת התנועה";
     motionButton.onclick = () => setMotion(!isMoving);
   };
+  // Every switch of the settings. The map builds what is on, and nothing else.
+  const parts = createParts();
+  const stateOf = (id: PartId): State => parts.state(id), isOnish = (id: PartId): boolean => stateOf(id) === "on" || stateOf(id) === "loading";
+  let fitted: Promise<ReadonlySet<PartId>> = Promise.resolve(new Set<PartId>());
+  /** Brings the map to what the switches say, all of them at once. Runs on every change, so nothing stays behind and nothing is built twice. */
+  const fit = (): Promise<ReadonlySet<PartId>> => {
+    const changed = PARTS.filter(([id]) => extras[id] !== isOnish(id));
+    if (changed.length === 0) return fitted;
+    for (const [id] of changed) extras[id] = isOnish(id);
+    if (changed.some(([id]) => id === "buses")) busLayer.setOn(extras.buses);
+    fitted = world.setExtras({ ...extras });
+    view.refresh();
+    return fitted;
+  };
+  for (const [id] of PARTS) parts.add({
+    id, needs: id === "riders" ? ["people", "traffic"] : [], isThrownAway: true,
+    build: async () => { if ((await fit()).has(id)) throw new Error(`Could not build ${id}`); },
+    // `fit` puts it on the map and takes it away.
+    show: () => undefined, hide: () => undefined,
+  });
+  // All at the same moment, so that the cars and people are built once.
+  const switchAll = (ids: Iterable<PartId>, isOn: boolean): void => { for (const id of ids) void parts.set(id, isOn); };
+  const settings = createSettingsMenu({ onPart: (id, isOn) => { void parts.set(id, isOn); }, onAll: (isOn) => switchAll(PARTS.map(([id]) => id), isOn), onHour: setHour });
+  const showSettings = (): void => {
+    settings.show(stateOf, hour);
+    // There is only something to stop while something goes, and trees sway too.
+    const isAny = PARTS.some(([id]) => isOnish(id));
+    motionButton.hidden = !isAny;
+    view.setMotion(isMoving && isAny);
+  };
+  parts.watch(() => { void fit(); showSettings(); rememberParts(new Set(PARTS.flatMap(([id]) => (isOnish(id) ? [id] : [])))); });
   setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-  need("tools").append(el("button", { type: "button", className: "round", ariaLabel: "מבט מהרחוב", title: "מבט מהרחוב", onclick: () => (tour.leave(), view.isWalking() ? view.leaveStreet() : view.toStreet(streetView(city, isTaken, view.focus()))) }, icon("walk")), busLayer.button, hourButton, motionButton, el("button", { type: "button", className: "round", ariaLabel: "כל המפה", onclick: view.overview }, icon("overview")));
+  need("tools").append(settings.gear, el("button", { type: "button", className: "round", ariaLabel: "מבט מהרחוב", title: "מבט מהרחוב", onclick: () => (tour.leave(), view.isWalking() ? view.leaveStreet() : view.toStreet(streetView(city, isTaken, view.focus()))) }, icon("walk")), el("button", { type: "button", className: "round", ariaLabel: "כל המפה", title: "כל המפה", onclick: view.overview }, icon("overview")), motionButton);
+  document.body.append(settings.menu);
 
   document.body.append(busLayer.status);
 
@@ -340,6 +376,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   setHour("day");
   setMode("info");
   view.overview();
+  switchAll(readChoices(), true);
 
   return (area) => {
     world.addArea(area);
