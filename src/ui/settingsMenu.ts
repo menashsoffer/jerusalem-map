@@ -1,5 +1,5 @@
 import type { State } from "../app/parts";
-import type { Hour } from "../scene/light";
+import type { HourChoice } from "../scene/moment";
 import { el, icon, type IconName } from "./dom";
 
 export type PartId = "people" | "traffic" | "riders" | "buses" | "street";
@@ -7,7 +7,8 @@ export const PARTS: readonly (readonly [id: PartId, name: string, icon: IconName
   ["people", "אנשים", "crowd"], ["traffic", "תנועה", "car"], ["riders", "נוסעים", "rider"], ["buses", "אוטובוסים בשידור חי", "bus"], ["street", "עצים ורחוב", "tree"],
 ];
 const WORDS: Record<State, string> = { off: "כבוי", loading: "נטען", on: "דולק", failed: "לא נטען, לנסות שוב" };
-export const HOURS: readonly (readonly [hour: Hour, name: string])[] = [["day", "יום"], ["sunset", "שקיעה"], ["night", "לילה"]];
+/** "now" is the real light over Jerusalem. */
+export const HOURS: readonly (readonly [hour: HourChoice, name: string])[] = [["now", "עכשיו"], ["day", "יום"], ["sunset", "שקיעה"], ["night", "לילה"]];
 /** As long as the closing movement in styles.css. */
 const CLOSE_MS = 190;
 
@@ -15,11 +16,11 @@ export interface SettingsMenu {
   gear: HTMLElement;
   menu: HTMLElement;
   /** Draws what is really on. A press alone changes nothing in the menu. */
-  show(stateOf: (id: PartId) => State, hour: Hour): void;
+  show(stateOf: (id: PartId) => State, hour: HourChoice): void;
   close(): void;
 }
 
-interface Tools { onPart(id: PartId, isOn: boolean): void; onAll(isOn: boolean): void; onHour(hour: Hour): void }
+interface Tools { onPart(id: PartId, isOn: boolean): void; onAll(isOn: boolean): void; onHour(hour: HourChoice): void }
 
 const isOnish = (state: State): boolean => state === "on" || state === "loading";
 

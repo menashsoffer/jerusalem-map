@@ -10,7 +10,8 @@ import type { RuleId } from "../findings/findContradictions";
 import { withBusStreets } from "../live/busRoads";
 import { createBusFeed, fetchJson, type Feed } from "../live/busFeed";
 import { createLiveBuses, type Recording } from "../live/liveBuses";
-import type { Hour } from "../scene/light";
+import type { HillsFile } from "../scene/hills";
+import { momentOf, type HourChoice } from "../scene/moment";
 import { LANDMARKS, type LandmarkName } from "../landmarks/facts";
 import type { Extent } from "../scene/surroundings";
 import { groundAt, groundRect, terrainGeometry } from "../scene/terrain";
@@ -27,7 +28,7 @@ import { fitDistance, looksAlong, pictureOf, type Screen } from "../tour/fit";
 import { findStories, type Spot, type Step } from "../tour/stories";
 import { createTour } from "../tour/tour";
 import { createBusLayer } from "./busLayer";
-import { keepChoices as rememberParts, readChoices } from "./choices";
+import { keepChoices as rememberParts, keepHour, readChoices, readHour } from "./choices";
 import { createAreaLayer } from "./areaLayer";
 import { createLabels, type Label } from "./labels";
 import { FLAGGED, HEAT_CELL_M, heatLayer, hideBelow, listFindings, QUIET } from "./layers";
@@ -48,6 +49,7 @@ const STREET_TAP_M = 9;
 const DEFAULT_STOPS = 10;
 const WALK_NAMES_M = 110;
 const BUS_VIEW_M = 170;
+const FOLLOW_SUN_MS = 60_000;
 /** Two shelters that stand 40 m apart have a finger's room between them from here. On foot only shelters nearby show. */
 const SHELTERS_NEAREST_M = 130, WALK_SHELTERS_M = 350;
 /** Half the width and depth, in metres, of what an upright phone shows with pins that can be told apart. */
@@ -57,8 +59,8 @@ const PANEL_SHARE = 0.42;
 /** The middle of a bus may lie this far behind the spot that a tap hits. */
 const BUS_BEHIND_M = { stone: 2, ground: 8 };
 
-/** Returns what takes in another area once its data is here. `extent`: the whole map with the areas that come later. */
-export function startApp(first: City, extent?: Extent): (area: City) => void {
+/** Returns what takes in another area, and the hills around the map, once their data is here. `extent`: the whole map with the areas that come later. */
+export function startApp(first: City, extent?: Extent): { addArea(area: City): void; addHills(file: HillsFile): void } {
   // Everything below reads this object, and it takes in the areas that come later.
   const city: City = { ...first };
   const stage = need("stage"), panel = need("panel"), modeBar = need("modes");
@@ -88,7 +90,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
 
   let mode: Mode = "info", selected: number | null = null, rule: RuleId | null = null, heat: HeatKind = "residents";
   let tourSpots: readonly Spot[] = [], tourLines: readonly Float32Array[] = [], isTourWithPlaces = false;
-  let hour: Hour = "day", survey: Survey | null = null, heatMax = 0, heatMissing = 0;
+  let hour: HourChoice = readHour(), survey: Survey | null = null, heatMax = 0, heatMissing = 0;
   const chosen = new Set<number>();
   const services: ServiceLayers = { cleaning: true, kindergarten: true, daycare: false };
 
@@ -161,6 +163,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     const flagged = new Set(mode === "findings" ? found.filter((item) => !rule || item.finding.rule === rule).map((item) => item.index) : []);
     const colourOf = layer?.colourOf ?? (real ? () => QUIET : mode === "findings" ? (index: number) => (flagged.has(index) ? FLAGGED : QUIET) : null);
     world.paint(colourOf);
+    world.clearAir(mode === "heat" || mode === "findings");
     world.showWallThings(mode !== "heat" && mode !== "findings");
     if (real) overlays.showAreas(real, AREA_LOOK[real.layer].steps, NO_NUMBER);
     else overlays.showHeat(layer?.grid ?? null);
@@ -342,12 +345,17 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     button.dataset.mode = key;
     modeBar.append(button);
   }
-  const setHour = (next: Hour): void => {
+  const light = (): void => { world.show(momentOf(hour, Date.now())); view.relight(); };
+  const setHour = (next: HourChoice): void => {
     hour = next;
-    world.setHour(next);
-    view.relight();
+    keepHour(next);
+    light();
     showSettings();
   };
+  // The real light moves on by itself. A page that was hidden catches up when somebody comes back to it.
+  const followSun = (): void => { if (hour === "now" && !document.hidden) light(); };
+  setInterval(followSun, FOLLOW_SUN_MS);
+  document.addEventListener("visibilitychange", followSun);
   const motionButton = el("button", { type: "button", className: "round" });
   let isMoving = true;
   const setMotion = (next: boolean): void => {
@@ -405,12 +413,14 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   };
   nameAll();
   need("top").append(search.form);
-  setHour("day");
+  light();
+  showSettings();
   setMode("info");
   view.overview();
   switchAll(readChoices(), true);
 
-  return (area) => {
+  const addHills = (file: HillsFile): void => { world.addHills(file); view.refresh(); };
+  const addArea = (area: City): void => {
     world.addArea(area);
     Object.assign(city, joinCity(city, area));
     land.grounds.push(groundRect(area.terrain));
@@ -424,4 +434,5 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     // The counts in the panel of the mode have grown. A card that is open stays as it is.
     if (!isBusy()) showPanel();
   };
+  return { addArea, addHills };
 }

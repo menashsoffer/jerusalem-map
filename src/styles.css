@@ -64,7 +64,7 @@ button { border: 0; background: none; cursor: pointer; -webkit-tap-highlight-col
 #settings [data-state="loading"] .pill b, #settings [data-state="failed"] .name small { display: block; }
 #settings [data-state="failed"] .pill { background: none; box-shadow: inset 0 0 0 2px #b3261e; }
 #settings .hours { display: flex; gap: 4px; margin-block-start: 8px; padding: 4px; border-radius: 14px; background: var(--stone); }
-#settings .hours button { flex: 1; min-height: 44px; border-radius: 11px; font-weight: 600; }
+#settings .hours button { flex: 1; padding-inline: 2px; min-height: 44px; border-radius: 11px; font-weight: 600; }
 #settings .hours [aria-pressed="true"] { background: var(--blue); color: #fff; }
 @keyframes turn { to { transform: rotate(360deg); } }
 /* Always says whether the buses are live, late, missing or recorded. */
@@ -79,7 +79,7 @@ button { border: 0; background: none; cursor: pointer; -webkit-tap-highlight-col
 #dock > * { pointer-events: auto; background: var(--paper); border-radius: 18px; box-shadow: var(--shadow); }
 #modes { order: -1; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; }
 #modes button { display: grid; justify-items: center; gap: 2px; padding: 8px 2px 6px; border-radius: 13px; font-size: 14px; font-weight: 600; color: var(--soft); transition: background 0.2s, color 0.2s; }
-#modes button:hover { background: var(--stone); }
+#modes button:not([aria-pressed="true"]):hover { background: var(--stone); }
 #modes [aria-pressed="true"] { background: var(--blue); color: #fff; }
 #panel { overflow-y: auto; overscroll-behavior: contain; padding: 18px; max-height: 100%; }
 #panel > * { animation: rise 0.32s cubic-bezier(0.2, 0.8, 0.3, 1); }

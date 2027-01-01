@@ -8,7 +8,9 @@ import { createStones } from "../landmarks/stones";
 import type { Guests } from "../life/guests";
 import type { Rgb } from "./buildings";
 import { createDistrict, STAGES, type District, type ExtraId, type Extras, type Kit } from "./district";
-import { createLight, type Hour } from "./light";
+import { createHills, type HillsFile } from "./hills";
+import { createLight } from "./light";
+import type { Moment } from "./moment";
 import { createFacadeSet } from "./stoneFacade";
 import { createSurroundings, type Extent } from "./surroundings";
 import { groundRect } from "./terrain";
@@ -26,7 +28,12 @@ export interface World {
   pickLandmark(raycaster: Raycaster): LandmarkHit | null;
   /** Everything of stone that stands now. */
   solids(): Object3D[];
-  setHour(hour: Hour): void;
+  /** The light of a moment, and how many windows are lit. Call `relight` after it. */
+  show(moment: Moment): void;
+  /** The ground around the map up to the horizon. Until it is here, flat ground takes its place. */
+  addHills(file: HillsFile): void;
+  /** Less haze while a data layer is on, so that its colours stay readable. */
+  clearAir(isData: boolean): void;
   /** Balconies and awnings keep their own colours, so they step aside while a layer colours the walls. */
   showWallThings(isShown: boolean): void;
   /** Draws small things at shorter distances. For devices that cannot keep up. */
@@ -43,7 +50,7 @@ export interface World {
   isBuilding(): boolean;
 }
 
-const FAR_M = 5200;
+const FAR_M = 9000;
 /** Steps of traffic played before cars and people are shown, so that the streets start out busy. A few at a time, so that the picture does not stop. */
 const WARM_UP_STEPS = 40, WARM_UP_AT_ONCE = 5;
 const STALE_TURN = Math.cos((14 * Math.PI) / 180);
@@ -174,10 +181,16 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
       return hits.sort((a, b) => a.distance - b.distance)[0] ?? null;
     },
     solids: () => districts.flatMap(({ standing }) => (standing ? [standing.buildings.group, standing.landmarks.group] : [])),
-    setHour: (hour) => {
-      const mood = light.setHour(hour);
+    clearAir: light.clear,
+    addHills: (file) => {
+      const hills = createHills(file);
+      scene.add(hills);
+      scene.remove(beyond);
+    },
+    show: (moment) => {
+      const mood = light.show(moment);
       night = mood.night;
-      facades.setNight(night);
+      facades.setNight(night, moment.clock);
       stones.setNight(night);
       surroundings.setNight(night);
       for (const district of districts) district.setNight(night);

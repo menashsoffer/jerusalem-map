@@ -2,6 +2,9 @@ import "./styles.css";
 import { startApp } from "./app/app";
 import { AREAS, LOWEST_M, unionOf, type Area } from "./data/areas";
 import { loadCity, type City } from "./data/cityData";
+import { insidePage } from "./data/pageFiles";
+import { fetchJson } from "./live/busFeed";
+import type { HillsFile } from "./scene/hills";
 import { need } from "./ui/dom";
 
 const bar = need("loading-bar"), loading = need("loading"), message = need("loading-text");
@@ -26,10 +29,18 @@ async function start(): Promise<void> {
   await Promise.race([Promise.all([600, 700, 800].map((weight) => document.fonts.load(`${weight} 40px Assistant`, "אבג"))).catch(() => []), new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS))]);
   // Lets the browser show the text before the heavy work starts.
   await new Promise((resolve) => setTimeout(resolve, 40));
-  const addArea = startApp(city, { rect: unionOf(AREAS.map(({ ground }) => ground)), lowest: LOWEST_M });
+  const { addArea, addHills } = startApp(city, { rect: unionOf(AREAS.map(({ ground }) => ground)), lowest: LOWEST_M });
   loading.classList.add("done");
   setTimeout(() => loading.remove(), 700);
-  setTimeout(() => { void addLater(later, city.treeMeshes, addArea); }, LATER_MS);
+  setTimeout(() => {
+    // Without the hills the map ends in haze over flat ground.
+    void loadHills().then(addHills).catch((error: unknown) => { console.error(error); });
+    void addLater(later, city.treeMeshes, addArea);
+  }, LATER_MS);
+}
+
+async function loadHills(): Promise<HillsFile> {
+  return (insidePage("hills") ?? await fetchJson("./data/hills.json", 20_000)) as HillsFile;
 }
 
 /** The other areas come one after the other while the first one is already in use. Without them the map still works. */
