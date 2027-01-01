@@ -1,3 +1,4 @@
+import { sunAt } from "../data/sun";
 import type { Sky, Weather } from "../data/weather";
 import { el } from "./dom";
 
@@ -10,6 +11,7 @@ const sun = (x: number, y: number, radius: number, inner: number, outer: number)
   });
   return `<g class="rays" stroke="#e8a33d" stroke-width="2.2" stroke-linecap="round">${rays.join("")}</g><circle class="core" cx="${x}" cy="${y}" r="${radius}" fill="#f6c453"/>`;
 };
+const MOON = `<path d="M21.5 18.8A8.4 8.4 0 0 1 12.4 8.3 8.4 8.4 0 1 0 21.5 18.8z" fill="#8ea3c4"/>`;
 const flake = (x: number, y: number, delay: number): string => `<g transform="translate(${x} ${y})"><path class="flake" style="animation-delay:${delay}s" d="M0 -2.4V2.4M-2.1 -1.2L2.1 1.2M2.1 -1.2L-2.1 1.2" stroke="#6aa9c9" stroke-width="1.6" stroke-linecap="round" fill="none"/></g>`;
 const over = (fill: string): string => `<g transform="translate(0 -3.5)"><g class="drift">${cloud(fill)}</g></g>`;
 const drop = (x: number, delay: number): string => `<line class="drop" style="animation-delay:${delay}s" x1="${x}" y1="23.5" x2="${x - 1.2}" y2="27.5"/>`;
@@ -24,11 +26,16 @@ const SKIES: Record<Sky, readonly [word: string, picture: string]> = {
   snow: ["שלג", `${over("#93a9b8")}${flake(12, 25.5, 0)}${flake(17.5, 27.5, -1.1)}${flake(23, 25.5, -2.1)}`],
   storm: ["סערה", `${over("#667e8f")}<polygon class="bolt" points="17.5,20.5 13.5,26.8 16.2,26.8 14.8,31 20.2,24.6 17.4,24.6 19.2,20.5" fill="#f2b705"/>`],
 };
+/** What changes when the sun is down. */
+const BY_NIGHT: Partial<Record<Sky, string>> = { clear: MOON, clouds: `<g transform="translate(-3 -4) scale(0.8)">${MOON}</g><g transform="translate(4 4.5) scale(0.9)"><g class="drift">${cloud("#8fa9ba")}</g></g>` };
 const HOUR_MS = 3_600_000;
 const ageWords = (ageMs: number): string => {
   const hours = Math.round(ageMs / HOUR_MS);
   return hours <= 1 ? "לפני שעה" : hours === 2 ? "לפני שעתיים" : `לפני ${hours} שעות`;
 };
+
+/** The picture of a sky over Jerusalem: no sun at night. */
+export const pictureOf = (sky: Sky, now: number): string => (sunAt(now).height < -1 ? BY_NIGHT[sky] : undefined) ?? SKIES[sky][1];
 
 /** What the label says. */
 export function wordsOf({ sky, temperatureC, at }: Weather, now: number): { name: string; degrees: string; age: string | null } {
@@ -57,7 +64,7 @@ export function createWeatherChip(): WeatherChip {
       node.hidden = weather === null;
       if (!weather) return;
       const { name, degrees, age } = wordsOf(weather, now);
-      picture.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${SKIES[weather.sky][1]}</svg>`;
+      picture.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${pictureOf(weather.sky, now)}</svg>`;
       warmth.textContent = degrees;
       word.textContent = name;
       node.classList.toggle("old", age !== null);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Weather } from "../data/weather";
-import { wordsOf } from "../ui/weatherChip";
+import { pictureOf, wordsOf } from "../ui/weatherChip";
 import { createWeatherLayer } from "./weatherLayer";
 
 const START = Date.parse("2027-01-01T08:00:00Z");
@@ -74,6 +74,11 @@ describe("the weather switch", () => {
     isDown = false;
     await vi.advanceTimersByTimeAsync(16 * 60_000);
     expect(chip.words).toBe("0° גשם");
+  });
+  it("draws no sun at night", () => {
+    const night = Date.parse("2027-01-01T02:00:00Z");
+    for (const sky of ["clear", "clouds"] as const) expect([pictureOf(sky, START).includes("rays"), pictureOf(sky, night).includes("rays")]).toEqual([true, false]);
+    expect(pictureOf("rain", night)).toBe(pictureOf("rain", START));
   });
   it("calls made-up weather a test, and asks nobody for it", async () => {
     const { chip, fetchJson, layer } = setUp(async () => answer(), "?weather=snow");
