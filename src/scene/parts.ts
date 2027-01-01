@@ -2,6 +2,7 @@ import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Matrix4, Shape, Vector2,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { weld } from "./weld";
 
 /**
  * Small objects are built from simple parts and merged, so each kind costs one draw call.
@@ -54,7 +55,15 @@ export class Model {
   build(): BufferGeometry {
     const merged = mergeGeometries(this.parts);
     if (!merged) throw new Error("The parts of a model do not fit together");
-    merged.computeBoundingSphere();
-    return merged;
+    // Triangles that meet share their corners, so the graphics card works out each corner once.
+    const names = ["position", "normal", "color", "look"], { sheets, index } = weld(Object.fromEntries(names.map((name) => {
+      const { array, itemSize } = merged.getAttribute(name);
+      return [name, { array: array as Float32Array, size: itemSize }];
+    })));
+    const geometry = new BufferGeometry();
+    for (const name of names) geometry.setAttribute(name, new BufferAttribute(sheets[name].array, sheets[name].size));
+    geometry.setIndex(new BufferAttribute(index, 1));
+    geometry.computeBoundingSphere();
+    return geometry;
   }
 }

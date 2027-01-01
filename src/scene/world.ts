@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, CircleGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, type Object3D, type Raycaster, type WebGLRenderer,
+  ACESFilmicToneMapping, CircleGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, type Object3D, type Raycaster, type WebGLRenderer,
 } from "three";
 import { distanceTo } from "../data/areas";
 import type { City } from "../data/cityData";
@@ -9,6 +9,7 @@ import type { Guests } from "../life/guests";
 import type { Rgb } from "./buildings";
 import { createDistrict, STAGES, type District, type ExtraId, type Extras, type Kit } from "./district";
 import { createHills, type HillsFile } from "./hills";
+import { createInView } from "./inView";
 import { createLight } from "./light";
 import type { Moment } from "./moment";
 import { createFacadeSet } from "./stoneFacade";
@@ -56,6 +57,8 @@ const REACH_SHARE = [0.35, 0.65, 1] as const;
 /** Steps of traffic played before cars and people are shown, so that the streets start out busy. A few at a time, so that the picture does not stop. */
 const WARM_UP_STEPS = 40, WARM_UP_AT_ONCE = 5;
 const STALE_TURN = Math.cos((14 * Math.PI) / 180);
+/** Small things are chosen for a picture this much wider than the real one. So they are chosen again only after the eye has turned or moved by a part of that. */
+const WIDER = 0.84, TURN = Math.cos((2.5 * Math.PI) / 180), STEP_M = 1.1, STEP_SHARE = 0.03;
 /** How far the eye may be from an area to have it near or standing. Leaving takes `SLACK_M` more, so that nobody flickers on a border. */
 const NEAR_M = { high: 700, low: 350 }, STANDING_M = { high: 4000, low: 2600 }, SLACK_M = 250;
 /** Cars and people of an area move while the view is at most this far from it. */
@@ -167,6 +170,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
   };
 
   const looking = new Vector3(), seenLooking = new Vector3(), seenTarget = new Vector3();
+  const inView = createInView(), picture = new Matrix4(), widen = new Matrix4(), chosenLooking = new Vector3(), chosenFrom = new Vector3();
   let seenDistance = 0, reachShare = 1;
   return {
     scene, camera, renderer, plan,
@@ -224,12 +228,21 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
       const isStale = seenDistance === 0 || seenTarget.distanceTo(target) > seenDistance * 0.22 || Math.abs(distance / seenDistance - 1) > 0.25
         || seenLooking.dot(looking) < STALE_TURN;
       if (isStale) {
-        for (const district of districts) district.look(camera.position, looking, reachShare);
+        // Also what stands outside the picture, because its shadow is painted now.
+        for (const district of districts) district.look(camera.position, looking, reachShare, null);
         light.follow(target, camera.position);
         renderer.shadowMap.needsUpdate = true;
         seenDistance = distance;
         seenTarget.copy(target);
         seenLooking.copy(looking);
+        chosenLooking.set(0, 0, 0);
+      } else if (chosenLooking.dot(looking) < TURN || chosenFrom.distanceTo(camera.position) > Math.max(STEP_M, distance * STEP_SHARE)) {
+        // The shadows are painted, so now only what is in the picture counts.
+        chosenLooking.copy(looking);
+        chosenFrom.copy(camera.position);
+        picture.multiplyMatrices(widen.makeScale(WIDER, WIDER, 1).multiply(camera.projectionMatrix), camera.matrixWorldInverse);
+        inView.set(picture.elements, camera.position, (renderer.domElement.height / 2) * camera.projectionMatrix.elements[5]);
+        for (const district of districts) district.look(camera.position, looking, reachShare, inView);
       }
       light.centre(camera.position);
       isWarming = false;
