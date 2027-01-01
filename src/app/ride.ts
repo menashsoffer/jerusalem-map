@@ -12,7 +12,7 @@ export interface Ride {
   step(vehicle: Moving | null, seconds: number): "on" | "leap" | "over";
 }
 
-/** Where the eye rides: metres behind the vehicle and above it, and how far it looks down. */
+/** Where the eye rides: metres behind the vehicle and above it, and how far it looks down at least. */
 const BEHIND_M = 20, ABOVE_M = 10, PITCH = -0.21;
 /** Never nearer than this, also where a house stands right behind the vehicle. */
 const NEAREST_M = 8;
@@ -24,8 +24,10 @@ const FASTEST_TURN = 1.25;
 const PATIENCE_S = 3;
 /** No bus drives this fast, in m/s. A step beyond it, with some room for a small correction, is a leap. */
 const FASTEST = 45, LEAP_M = 5, LEAP_MAX_M = 30;
-/** Looks at a place this far in front of the middle of the vehicle. */
-const AHEAD_M = 6;
+/** Looks at a place this far in front of the middle of the vehicle. On a phone held upright the street is only 20 degrees wide. */
+const AHEAD_M = 2;
+/** The middle of the vehicle is never farther below the middle of the picture. */
+const BELOW = 0.2;
 /** A vehicle that turned back drives under the eye. This near to it, the eye goes round to its new back. */
 const TURNED_BACK_M = 9;
 /** A vehicle that has not moved this far has not moved. */
@@ -60,7 +62,7 @@ export function createRide(start: Moving, groundAt: (x: number, z: number) => nu
     trail = [{ ...vehicle }];
     missing = 0;
     const { x, y, z } = goalBehind(vehicle);
-    Object.assign(eye, { x, y, z, yaw: vehicle.turn });
+    Object.assign(eye, { x, y, z, yaw: vehicle.turn, pitch: PITCH });
   };
   begin(start);
   return {
@@ -91,6 +93,8 @@ export function createRide(start: Moving, groundAt: (x: number, z: number) => nu
       // Toward the bus and not along its street, or a slow bus would leave the picture after a corner.
       const most = FASTEST_TURN * seconds, toward = Math.atan2(vehicle.z + Math.sin(vehicle.turn) * AHEAD_M - eye.z, vehicle.x + Math.cos(vehicle.turn) * AHEAD_M - eye.x);
       eye.yaw = wrap(eye.yaw + Math.max(-most, Math.min(most, wrap(toward - eye.yaw) * (1 - Math.exp(-seconds / TURN_S)))));
+      const down = Math.atan2(eye.y - vehicle.y - 1.5, Math.hypot(vehicle.x - eye.x, vehicle.z - eye.z)) - BELOW;
+      eye.pitch += (Math.max(-0.9, Math.min(PITCH, -down)) - eye.pitch) * (1 - Math.exp(-seconds / LEVEL_S));
       return "on";
     },
   };
