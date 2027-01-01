@@ -37,11 +37,8 @@ const octagonWalls = (centre: Spot, radius: number, bottom: number, top: number,
   });
 };
 const cone = (centre: Spot, radius: number, eaves: number, apex: number): Shape => ({ kind: "turned", skin: "tiles", tint: TILES, middle: centre, sides: 8, turn: Math.PI / 8, profile: [[radius, eaves], [0.01, apex]] });
-/** A band of stone around an octagon. A prism has no underside, and people look up at this one. */
-const corniceRing = (centre: Spot, radius: number, bottom: number, top: number): Shape[] => [
-  { kind: "prism", skin: "trim", tint: TRIM, ring: octagon(centre, radius), bottom, top },
-  face(octagon(centre, radius).map(([along, out]) => [along, bottom, out]), [0, -1, 0], "trim", TRIM),
-];
+/** A band of stone around an octagon, seen from below too. */
+const corniceRing = (centre: Spot, radius: number, bottom: number, top: number): Shape => ({ kind: "prism", skin: "trim", tint: TRIM, ring: octagon(centre, radius), bottom, top, under: true });
 
 /** A flat band of stone in the form of a pointed arch, just before a wall that runs from one spot to another. */
 const archBand = (from: Spot, to: Spot, centre: Spot, sill: number, spring: number, half: number, rise: number, thick: number): Shape[] => {
@@ -61,7 +58,7 @@ const lantern = (detail: Detail): Shape[] => {
       ? [{ at: length / 2, sill: 14, wide: 2.2, tall: 3, head: "pointed", fill: "dark", deep: 0.5 }]
       : [-0.78, 0, 0.78].map((shift): Opening => ({ at: length / 2 + shift, sill: 14, wide: 0.58, tall: shift === 0 ? 2.5 : 2, head: "pointed", fill: "dark", deep: 0.5 }))),
     ...(detail === "low" ? [] : ring.flatMap((from, i) => archBand(from, ring[(i + 1) % 8], centre, 14, 15.6, 1.3, 1.6, 0.25))),
-    ...corniceRing(centre, 5.55, 18.05, 18.35), cone(centre, 5.6, 18.3, 20.2),
+    corniceRing(centre, 5.55, 18.05, 18.35), cone(centre, 5.6, 18.3, 20.2),
     { kind: "turned", skin: "trim", tint: TRIM, middle: centre, sides: 8, profile: [[0.14, 20], [0.3, 20.35], [0.01, 20.7]] },
   ];
 };
@@ -78,7 +75,7 @@ const arms = (detail: Detail): Shape[] => {
         return [middle[0] > 34 ? win(detail, length / 2, 1.8, 0.95, 5.6, true) : win(detail, length / 2, 6.7, 0.9, 2.1, true)];
       }),
       { kind: "prism", skin: "ashlar", tint: STONE, ring: octagon(centre, radius - 0.65), bottom: BOTTOM, top: EAVES - 0.1 },
-      ...corniceRing(centre, radius + 0.2, EAVES - 0.25, EAVES + 0.05), cone(centre, radius + 0.3, EAVES, RIDGE),
+      corniceRing(centre, radius + 0.2, EAVES - 0.25, EAVES + 0.05), cone(centre, radius + 0.3, EAVES, RIDGE),
     ];
   };
   return [
@@ -132,7 +129,7 @@ const apse = (detail: Detail): Shape[] => {
   const centre: Spot = [29.5, 48.5];
   return [
     ...octagonWalls(centre, 4.8, BOTTOM, 8.8, (middle) => middle[0] < 30.6, (length, middle) => (middle[0] < 28 ? [win(detail, length / 2, 6.6, 0.7, 1.7, true)] : [])),
-    ...corniceRing(centre, 5, 8.65, 8.95), cone(centre, 5.05, 8.9, 11.8),
+    corniceRing(centre, 5, 8.65, 8.95), cone(centre, 5.05, 8.9, 11.8),
   ];
 };
 
@@ -146,10 +143,9 @@ const tower = (detail: Detail): Shape[] => {
   ];
   const along = (count: number, from: number, to: number): number[] => Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
   const corbels = detail === "low" ? 3 : 6, teeth = detail === "low" ? 3 : 5;
-  // A box has no underside, and the corbels are seen from below.
-  const corbel = ([a0, a1]: readonly [number, number], [o0, o1]: readonly [number, number]): Shape[] => [box([a0, a1], [o0, o1], 23, 24.6, "trim", TRIM), face([[a0, 23, o0], [a1, 23, o0], [a1, 23, o1], [a0, 23, o1]], [0, -1, 0], "trim", TRIM)];
-  for (const o of along(corbels, 55.05, 58.95)) for (const a of [[16.6, 17.1], [21.5, 22]] as const) shapes.push(...corbel(a, [o, o + 0.4]));
-  for (const a of along(corbels, 17.15, 21.05)) for (const o of [[54.4, 54.95], [59.45, 60]] as const) shapes.push(...corbel([a, a + 0.4], o));
+  const corbel = (along: readonly [number, number], out: readonly [number, number]): Shape => ({ kind: "box", skin: "trim", tint: TRIM, along, out, bottom: 23, top: 24.6, under: true });
+  for (const o of along(corbels, 55.05, 58.95)) for (const a of [[16.6, 17.1], [21.5, 22]] as const) shapes.push(corbel(a, [o, o + 0.4]));
+  for (const a of along(corbels, 17.15, 21.05)) for (const o of [[54.4, 54.95], [59.45, 60]] as const) shapes.push(corbel([a, a + 0.4], o));
   // The gallery: a slab that is seen from below, and a solid parapet with battlements.
   shapes.push(box([16.5, 22.1], [54.3, 60.1], 24.55, 25.05), face([[16.5, 24.55, 54.3], [22.1, 24.55, 54.3], [22.1, 24.55, 60.1], [16.5, 24.55, 60.1]], [0, -1, 0], "ashlar", STONE));
   shapes.push(box([16.5, 16.95], [54.3, 60.1], 25, 26.2), box([21.65, 22.1], [54.3, 60.1], 25, 26.2), box([16.95, 21.65], [54.3, 54.75], 25, 26.2), box([16.95, 21.65], [59.65, 60.1], 25, 26.2));

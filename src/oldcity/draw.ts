@@ -18,10 +18,17 @@ export function drawShapes(mason: Mason, shapes: readonly Shape[], { x, y, z, al
         mason.wall(skin, tint, at(shape.from), at(shape.to), at(shape.outer), shape.bottom + y, typeof shape.top === "number" ? shape.top + y : line(shape.top), openings);
         break;
       }
-      case "prism": mason.prism(skin, tint, shape.ring.map(at), shape.bottom + y, shape.top + y); break;
+      case "prism": {
+        const ring = shape.ring.map(at);
+        mason.prism(skin, tint, ring, shape.bottom + y, shape.top + y);
+        if (shape.under) mason.floor(skin, tint, ring, shape.bottom + y, false);
+        break;
+      }
       case "box": {
         const [[a0, a1], [b0, b1]] = [shape.along, shape.out];
-        mason.prism(skin, tint, ([[a0, b0], [a1, b0], [a1, b1], [a0, b1]] as const).map(at), shape.bottom + y, shape.top + y);
+        const ring = ([[a0, b0], [a1, b0], [a1, b1], [a0, b1]] as const).map(at);
+        mason.prism(skin, tint, ring, shape.bottom + y, shape.top + y);
+        if (shape.under) mason.floor(skin, tint, ring, shape.bottom + y, false);
         break;
       }
       case "turned": mason.turned(skin, tint, at(shape.middle), line(shape.profile), shape.sides, shape.sides > 5, (shape.turn ?? 0) + Math.atan2(az, ax)); break;

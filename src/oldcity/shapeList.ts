@@ -13,9 +13,9 @@ export interface Opening {
 export type Shape =
   // upright wall; `outer` is any spot in front of its visible side; `top` may be a bent line [metres from `from`, up]
   | { kind: "wall"; skin: Skin; tint: Rgb; from: Spot; to: Spot; outer: Spot; bottom: number; top: number | readonly (readonly [number, number])[]; openings?: readonly Opening[] }
-  // closed body over any outline, walls and flat roof
-  | { kind: "prism"; skin: Skin; tint: Rgb; ring: readonly Spot[]; bottom: number; top: number }
-  | { kind: "box"; skin: Skin; tint: Rgb; along: readonly [number, number]; out: readonly [number, number]; bottom: number; top: number }
+  // closed body over any outline, walls and flat roof. `under` draws its underside too, for what hangs over the heads of people
+  | { kind: "prism"; skin: Skin; tint: Rgb; ring: readonly Spot[]; bottom: number; top: number; under?: boolean }
+  | { kind: "box"; skin: Skin; tint: Rgb; along: readonly [number, number]; out: readonly [number, number]; bottom: number; top: number; under?: boolean }
   // body around an upright axis: profile = [radius, up] from below to above. sides 4..48
   | { kind: "turned"; skin: Skin; tint: Rgb; middle: Spot; profile: readonly (readonly [number, number])[]; sides: number; turn?: number }
   // upper side of a barrel vault, `half` wide to each side of the line
@@ -29,8 +29,8 @@ const openingCost = (o: Opening): number => ((o.head ?? "flat") === "flat" ? 14 
 
 export function trianglesOf(s: Shape): number {
   if (s.kind === "wall") return (typeof s.top === "number" ? 2 : s.top.length) + (s.openings ?? []).reduce((sum, o) => sum + openingCost(o), 0);
-  if (s.kind === "prism") return s.ring.length * 3 - 2;
-  if (s.kind === "box") return 12;
+  if (s.kind === "prism") return s.ring.length * (s.under ? 4 : 3) - (s.under ? 4 : 2);
+  if (s.kind === "box") return s.under ? 12 : 10;
   if (s.kind === "turned") return s.sides * s.profile.slice(1).reduce((sum, [r], i) => sum + (r < 0.001 || s.profile[i][0] < 0.001 ? 1 : 2), 0);
   if (s.kind === "vault") return s.steps * 2;
   return s.corners.length - 2;
@@ -49,6 +49,13 @@ export function cornersOf(s: Shape): (readonly [number, number, number])[] {
   const ups = typeof s.top === "number" ? [s.top] : s.top.map(([, up]) => up);
   return [s.from, s.to].flatMap((p) => [s.bottom, ...ups].map((up) => [p[0], up, p[1]] as const));
 }
+
+/** Gives an underside to every box and prism that begins higher than `above`, unless it begins inside another box. */
+export const withUndersides = (shapes: readonly Shape[], above: number): Shape[] => shapes.map((s) => {
+  if ((s.kind !== "box" && s.kind !== "prism") || s.bottom <= above) return s;
+  const isBuried = s.kind === "box" && shapes.some((b) => b !== s && b.kind === "box" && b.bottom < s.bottom && b.top > s.bottom && b.along[0] <= s.along[0] && b.along[1] >= s.along[1] && b.out[0] <= s.out[0] && b.out[1] >= s.out[1]);
+  return isBuried ? s : { ...s, under: true };
+});
 
 /** Returns the list of problems. Empty = passes. */
 export function check(shapes: readonly Shape[], limits: Limits): string[] {

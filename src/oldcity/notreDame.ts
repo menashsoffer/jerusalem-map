@@ -21,6 +21,8 @@ const STATUE: Rgb = [0.86, 0.82, 0.73]; // pale, from the photographs. What it i
 const DARK: Rgb = [0.05, 0.05, 0.05];
 /** Tops of the middle wing, the two long wings, the low piece at the end of the southern one, and the front. */
 const MID = 15, WING = 16.5, ANNEX = 7.6, FRONT = 16.8;
+/** Foot of the walls around the courtyard. The ground falls to about -4 beside them. */
+const YARD = -4.5;
 
 /** The mapped outline, without the low piece at its southern end, and a little behind the two long outer walls. */
 const CAP: readonly Spot[] = [
@@ -68,9 +70,9 @@ function chapel(isFine: boolean): Shape[] {
     const [a0, o0] = wide[i], [a1, o1] = wide[i + 1], middle = [(a0 + a1) / 2 - 18.4, (o0 + o1) / 2 - 47.5];
     return { kind: "face", skin: "trim", tint: TRIM, corners: [[a0, eaves + 0.4, o0], [a1, eaves + 0.4, o1], tip], facing: [middle[0], 3, middle[1]] };
   };
-  const buttress = ([a, o]: Spot): Shape => stone([a - 0.35, a + 0.35], [o - 0.35, o + 0.35], -1.5, 7.6);
+  const buttress = ([a, o]: Spot): Shape => stone([a - 0.35, a + 0.35], [o - 0.35, o + 0.35], YARD, 7.6);
   return [
-    { kind: "prism", skin: "ashlar", tint: STONE, ring, bottom: -1.5, top: eaves },
+    { kind: "prism", skin: "ashlar", tint: STONE, ring, bottom: YARD, top: eaves },
     { kind: "prism", skin: "trim", tint: TRIM, ring: wide, bottom: eaves - 0.1, top: eaves + 0.4 },
     ...[0, 1, 2, 3, 4].map(slope), buttress([22.4, 46.1]), buttress([22.4, 48.9]),
     { kind: "turned", skin: "ashlar", tint: STONE, middle: [22.5, 47.5], sides: isFine ? 12 : 8, profile: [[0, 5], [0.3, 5.2], [0.4, 5.6], [0.85, 6.6], [0.85, 10.4], [1, 10.6], [1, 11.2], [0, 11.2]] },
@@ -99,7 +101,7 @@ function tower(middle: Spot, isFine: boolean): Shape[] {
       const [a, o] = beside(turn + (i * Math.PI) / 4, r - 0.22);
       return stone([a - 0.22, a + 0.22], [o - 0.22, o + 0.22], 18.2, 21.7);
     }),
-    { kind: "turned", skin: "trim", tint: TRIM, middle, sides: 8, turn, profile: [[r - 0.1, 21.5], [r + 0.35, 21.85], [r + 0.35, 22.95], [0, 22.95]] },
+    { kind: "turned", skin: "trim", tint: TRIM, middle, sides: 8, turn, profile: [[0, 21.5], [r - 0.1, 21.5], [r + 0.35, 21.85], [r + 0.35, 22.95], [0, 22.95]] },
     ...Array.from({ length: teeth }, (_, i) => {
       const [a, o] = beside((i * 2 * Math.PI) / teeth, r + 0.12);
       return trim([a - 0.2, a + 0.2], [o - 0.2, o + 0.2], 22.85, 23.5);
@@ -129,33 +131,33 @@ export function buildNotreDame(detail: "low" | "high"): Shape[] {
     // One cap over the outline, so that no ground is bare. From below it reads as a cornice.
     { kind: "prism", skin: "trim", tint: TRIM, ring: CAP, bottom: 14.4, top: MID },
     // Closed bodies a little behind the walls with windows, and their roofs.
-    stone([-0.25, 11.85], [16.5, 54.6], -1.5, MID - 0.1), stone([-0.25, 14], [54.6, 79.5], -1.5, MID - 0.1),
+    stone([-0.25, 11.85], [16.5, 54.6], YARD, MID - 0.1), stone([-0.25, 14], [54.6, 79.5], YARD, MID - 0.1),
     roof([-0.55, 12.15], [16.4, 41.2], MID - 0.3, MID + 0.05), roof([-0.55, 11.1], [41.2, 54.5], MID - 0.3, MID + 0.05), roof([-7.2, -0.55], [40.3, 58.3], MID - 0.3, MID + 0.05),
     roof([-0.9, 14.35], [54.5, 79.45], MID - 0.3, MID + 0.05),
-    stone([-7.4, 0.2], [40, 58.6], -1.5, MID - 0.1), stone([-5.1, 0.2], [32.9, 40.3], -1.5, MID - 0.1),
-    stone([-0.25, 8.9], [0.1, 5.6], -1.5, WING - 0.1), stone([-0.25, 0.4], [0.1, 32.9], -1.5, MID - 0.1), roof([-0.65, 0.5], [0.15, 32.9], MID - 0.3, MID + 0.04),
+    stone([-7.4, 0.2], [40, 58.6], YARD, MID - 0.1), stone([-5.1, 0.2], [32.9, 40.3], YARD, MID - 0.1),
+    stone([-0.25, 8.9], [0.1, 5.6], YARD, WING - 0.1), stone([-0.25, 0.4], [0.1, 32.9], YARD, MID - 0.1), roof([-0.65, 0.5], [0.15, 32.9], MID - 0.3, MID + 0.04),
     // The pavilion behind the front between the towers.
-    stone([11, 17.8], [42.4, 52.6], -1.5, FRONT), roof([11.1, 18.4], [42.45, 52.55], FRONT - 0.25, FRONT + 0.05),
-    stone([17.7, 18.37], [42.4, 43.2], -1.5, FRONT - 0.05), stone([17.7, 18.37], [51.8, 52.6], -1.5, FRONT - 0.05),
+    stone([11, 17.8], [42.4, 52.6], YARD, FRONT), roof([11.1, 18.4], [42.45, 52.55], FRONT - 0.25, FRONT + 0.05),
+    stone([17.7, 18.37], [42.4, 43.2], YARD, FRONT - 0.05), stone([17.7, 18.37], [51.8, 52.6], YARD, FRONT - 0.05),
     // Northern wing.
-    stone([0.1, 46.4], [5.6, 16.1], -1.5, WING - 0.4), roof([0.2, 46.6], [5.35, 16.3], WING - 0.55, WING),
+    stone([0.1, 46.4], [5.6, 16.1], YARD, WING - 0.4), roof([0.2, 46.6], [5.35, 16.3], WING - 0.55, WING),
     // Southern wing, along the road.
     stone([1.8, 45], [79.9, 92.2], -7, WING - 0.4), stone([45, 50.1], [83.8, 92.2], -7, ANNEX - 0.4),
     roof([2, 45.2], [79.7, 92.4], WING - 0.55, WING), roof([45.4, 50.3], [83.85, 92.4], ANNEX - 0.55, ANNEX),
     stone([-0.65, 2], [59, 89.7], -7, MID - 0.1), roof([-0.9, 2], [59.1, 89.6], MID - 0.3, MID + 0.04),
     // Corner piers where two walls meet.
-    stone([46.2, 46.82], [5.18, 5.75], -1.5, WING - 0.05), stone([46.2, 46.82], [15.95, 16.52], -1.5, WING - 0.05),
+    stone([46.2, 46.82], [5.18, 5.75], YARD, WING - 0.05), stone([46.2, 46.82], [15.95, 16.52], YARD, WING - 0.05),
     stone([1.78, 2.4], [92, 92.62], -7, WING - 0.05), stone([49.9, 50.52], [92, 92.62], -7, ANNEX - 0.05), stone([49.9, 50.52], [83.68, 84.3], -7, ANNEX - 0.05), stone([44.7, 45.35], [92, 92.55], -7, WING - 0.05),
     stone([44.7, 45.35], [79.48, 80.1], -7, WING - 0.05),
-    stone([-0.62, -0.15], [0.15, 0.9], -1.5, MID - 0.05), stone([-0.62, -0.15], [32.1, 32.9], -1.5, MID - 0.05),
+    stone([-0.62, -0.15], [0.15, 0.9], YARD, MID - 0.05), stone([-0.62, -0.15], [32.1, 32.9], YARD, MID - 0.05),
     stone([-1.02, -0.55], [59, 59.8], -7, MID - 0.05), stone([-1.02, -0.55], [88.9, 89.7], -7, MID - 0.05),
-    stone([11.75, 12.22], [40.2, 41.2], -1.5, MID - 0.05), stone([13.9, 14.42], [54.4, 55.2], -1.5, MID - 0.05),
+    stone([11.75, 12.22], [40.2, 41.2], YARD, MID - 0.05), stone([13.9, 14.42], [54.4, 55.2], YARD, MID - 0.05),
     // Northern wing: the courtyard, the outer side, the end.
-    wall([12.2, 16.5], [46.8, 16.5], [30, 25], -1.5, WING - 0.05, grid(34.6, 9, 2.2, wing, 1.35, 2.2, arch)),
-    wall([46.8, 5.2], [8.8, 5.2], [28, -5], -1.5, WING - 0.05, grid(38, 9, 2.2, wing, 1.35, 2.2, "flat")),
-    wall([46.8, 5.2], [46.8, 16.5], [56, 11], -1.5, WING - 0.05, grid(11.3, 3, 2, wing, 1.4, 2.2, arch)),
+    wall([12.2, 16.5], [46.8, 16.5], [30, 25], YARD, WING - 0.05, grid(34.6, 9, 2.2, wing, 1.35, 2.2, arch)),
+    wall([46.8, 5.2], [8.8, 5.2], [28, -5], YARD, WING - 0.05, grid(38, 9, 2.2, wing, 1.35, 2.2, "flat")),
+    wall([46.8, 5.2], [46.8, 16.5], [56, 11], YARD, WING - 0.05, grid(11.3, 3, 2, wing, 1.4, 2.2, arch)),
     // Southern wing: the courtyard, the road, the end with three windows on each floor.
-    wall([45.3, 79.5], [14.4, 79.5], [30, 70], -1.5, WING - 0.05, grid(30.9, 8, 2.2, wing, 1.35, 2.2, arch)),
+    wall([45.3, 79.5], [14.4, 79.5], [30, 70], YARD, WING - 0.05, grid(30.9, 8, 2.2, wing, 1.35, 2.2, arch)),
     wall([1.8, 92.6], [45.42, 92.6], [26, 102], -7, WING - 0.05, road.filter(({ at }) => at < 43)),
     // Its end: two rows over the low piece, one row on it, and arches on the street.
     wall([45.4, 79.5], [45.4, 92.6], [60, 86], -7, WING - 0.05, grid(13.1, 3, 3.2, [8.5, 12.2], 1.4, 2.3, arch)),
@@ -163,15 +165,15 @@ export function buildNotreDame(detail: "low" | "high"): Shape[] {
     wall([45.4, 83.7], [50.5, 83.7], [48, 75], -7, ANNEX - 0.05, []), wall([45.4, 92.6], [50.5, 92.6], [48, 102], -7, ANNEX - 0.05, row(5.1, 1, 0, 2.8, 1.4, 2.3, "flat")),
     // The wing between them, on both sides of the towers: an arcade, a ledge, and two rows of windows.
     // South of the towers the lawn falls, so the arches there reach lower.
-    wall([12.2, 16.5], [12.2, 40.5], [22, 29], -1.5, MID - 0.05, [...row(24, 6, 2, 0.2, 2.7, 4.2, arch, "dark", 0.25, 0.2), ...grid(24, 7, 1.8, middle, 1.25, 2.1, "flat")]),
-    wall([14.4, 54.6], [14.4, 79.5], [24, 67], -1.5, MID - 0.05, [...row(24.2, 6, 2, -0.9, 2.7, 5.3, arch, "dark", 0.25, 0.2), ...grid(24.2, 7, 1.8, middle, 1.25, 2.1, "flat")]),
+    wall([12.2, 16.5], [12.2, 40.5], [22, 29], YARD, MID - 0.05, [...row(24, 6, 2, 0.2, 2.7, 4.2, arch, "dark", 0.25, 0.2), ...grid(24, 7, 1.8, middle, 1.25, 2.1, "flat")]),
+    wall([14.4, 54.6], [14.4, 79.5], [24, 67], YARD, MID - 0.05, [...row(24.2, 6, 2, -0.9, 2.7, 5.3, arch, "dark", 0.25, 0.2), ...grid(24.2, 7, 1.8, middle, 1.25, 2.1, "flat")]),
     trim([12.1, 12.55], [16.7, 38.6], 5, 5.75), trim([14.3, 14.75], [56.2, 79.3], 5, 5.75),
     // The front between the towers: a wide blind arch and two round windows. It stands just before the cap.
-    wall([18.35, 42.5], [18.35, 52.5], [28, 47.5], -1.5, FRONT - 0.05, [{ at: 5, sill: 2, wide: 7, tall: 12.1, head: "round", fill: "stone", deep: 0.4, surround: 0.35 }]),
+    wall([18.35, 42.5], [18.35, 52.5], [28, 47.5], YARD, FRONT - 0.05, [{ at: 5, sill: 2, wide: 7, tall: 12.1, head: "round", fill: "stone", deep: 0.4, surround: 0.35 }]),
     ...roundWindow([18.35, 43.6], 14.6, 0.6, isFine ? 16 : 8), ...roundWindow([18.35, 51.4], 14.6, 0.6, isFine ? 16 : 8),
     trim([18.1, 18.45], [42.7, 52.3], FRONT - 0.1, FRONT + 1.05), ...chapel(isFine),
     // The back, in the west.
-    wall([-0.6, 32.8], [-0.6, 0.2], [-10, 16], -1.5, MID - 0.05, grid(32.6, 6, 2.5, middle, 1.25, 1.9, "flat")),
+    wall([-0.6, 32.8], [-0.6, 0.2], [-10, 16], YARD, MID - 0.05, grid(32.6, 6, 2.5, middle, 1.25, 1.9, "flat")),
     wall([-1, 89.6], [-1, 59], [-10, 74], -7, MID - 0.05, grid(30.6, 6, 2.5, middle, 1.25, 1.9, "flat")),
     ...parapet([0.1, 46.75], [5.25, 16.45], WING, isFine), ...parapet([1.85, 45.35], [79.55, 92.55], WING, isFine),
     ...parapet([45.45, 50.45], [83.75, 92.55], ANNEX, isFine), ...parapet([0, 12.1], [16.6, 79.2], MID, false),

@@ -213,10 +213,7 @@ const railing = (from: Spot, to: Spot, { at, sill, wide }: Opening): Shape[] => 
 /** The plain stone beam over the portal, a little in front of the wall. */
 const portalBeam = (): Shape[] => {
   const along = [PORTAL.along - 3.3, PORTAL.along + 3.3] as const, out = [FLAT_FRONT[0][1] - 0.1, FLAT_FRONT[0][1] + 0.16] as const;
-  return [
-    { kind: "box", skin: "trim", tint: TRIM, along, out, bottom: PORTAL.top, top: 7.45 },
-    { kind: "face", skin: "trim", tint: TRIM, corners: [[along[0], PORTAL.top, out[0]], [along[1], PORTAL.top, out[0]], [along[1], PORTAL.top, out[1]], [along[0], PORTAL.top, out[1]]], facing: [0, -1, 0] },
-  ];
+  return [{ kind: "box", skin: "trim", tint: TRIM, along, out, bottom: PORTAL.top, top: 7.45 }];
 };
 
 /** The metal canopy over the top floor. The photographs show close slats, which are drawn as one sheet on beams. */
@@ -226,8 +223,6 @@ const canopy = (high: boolean): Shape[] => {
   for (const [a0, a1] of spans) {
     const columns = [a0 + 1.4, (a0 + a1) / 2, a1 - 1.4], rear = TOP_FLOOR[1][1] - 0.3;
     box([a0 + 0.05, a1 - 0.05], [rear, 36.5], CANOPY - 0.1, CANOPY);
-    // A box has no underside, and people stand below this one.
-    shapes.push({ kind: "face", skin: "metal", tint: METAL, corners: [[a0 + 0.1, CANOPY - 0.1, rear + 0.05], [a1 - 0.1, CANOPY - 0.1, rear + 0.05], [a1 - 0.1, CANOPY - 0.1, 36.45], [a0 + 0.1, CANOPY - 0.1, 36.45]], facing: [0, -1, 0] });
     const beams = Math.max(3, Math.round((a1 - a0) / (high ? 2.4 : 4.8)));
     for (let i = 0; i < beams; i++) { const along = a0 + 0.2 + ((a1 - a0 - 0.55) * i) / (beams - 1); box([along, along + 0.15], [rear + 0.1, 36.4], CANOPY - 0.4, CANOPY - 0.05); }
     for (const along of columns) for (const shift of [-0.3, 0.2]) box([along + shift, along + shift + 0.13], [31.9, 32.05], TERRACE - 0.05, CANOPY - 0.05);
