@@ -395,7 +395,7 @@ footer a { color: inherit; }
 #photo button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 #photo button[aria-pressed="true"], #photo .shoot, #photo .main { border-color: var(--blue); background: var(--blue); color: #fff; }
 #photo .shoot { flex: 2.4; border-radius: 24px; font-size: 18px; }
-#photo .shoot:disabled { opacity: 0.55; cursor: wait; }
+#photo .shoot[aria-busy="true"] { opacity: 0.55; cursor: wait; }
 #photo .result { position: absolute; inset-block-start: 14px; inset-inline-start: 14px; display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; width: min(320px, calc(100vw - 28px)); padding: 12px; border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); pointer-events: auto; }
 #photo .result > div { grid-column: 1 / -1; display: flex; gap: 8px; }
 #photo .result button:last-child { flex: none; width: 48px; }

@@ -369,6 +369,8 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     showLayer();
   };
   view.onTap((raycaster) => {
+    // Choosing something would colour it in the picture.
+    if (photo.isOpen()) return;
     if (busLayer.tap(raycaster, () => Math.min(...([[world.solids(), BUS_BEHIND_M.stone], [[tapGround], BUS_BEHIND_M.ground]] as const).map(([things, more]) => (raycaster.intersectObjects([...things], true)[0]?.distance ?? Infinity) + more)))) return;
     if (mode === "heat" && !tour.isOpen() && areas.set) {
       // Whatever stands there, the area is what has a number. Beside all areas the tap only closes the card.

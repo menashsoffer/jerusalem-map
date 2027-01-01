@@ -11,7 +11,7 @@ const INK = "#1d2a33", BLUE = "#1766b5";
 
 /** A part of the screen, in pixels of the page. */
 export interface Part { left: number; top: number; width: number; height: number }
-export interface PhotoMode { node: HTMLElement; open(): void; close(): void }
+export interface PhotoMode { node: HTMLElement; isOpen(): boolean; open(): void; close(): void }
 interface Tools {
   /** The map alone, as it stands in this part of the screen, in exactly this size. */
   draw(width: number, height: number, part: Part): HTMLCanvasElement;
@@ -61,8 +61,10 @@ export function compose(map: HTMLCanvasElement, title: string, clock: string): H
 /** A frame over the map and one press for a clean picture to send. Designed by Muse for this map. Everything else on the screen is away meanwhile, and the map still moves under it. */
 export function createPhotoMode({ draw, clock }: Tools): PhotoMode {
   let shape: Shape = "wide", isTitled = true, isBusy = false, before: Element | null = null, file: File | null = null, address = "";
-  const hour = el("div", { className: "hour" }), title = el("input", { type: "text", maxLength: TITLE_MAX, value: "ירושלים", ariaLabel: "כותרת התמונה", autocomplete: "off" });
+  const hour = el("div", { className: "hour" }), title = el("input", { type: "text", maxLength: TITLE_MAX, value: "ירושלים", ariaLabel: "כותרת התמונה", placeholder: "כותרת", autocomplete: "off", oninput: () => showHour() });
   const caption = el("div", { className: "caption" }, title, hour), frame = el("div", { className: "frame" }, caption, el("div", { className: "credit" }, CREDIT));
+  /** Without a title there is no hour in the picture either. */
+  const showHour = (): void => { hour.hidden = !title.value.trim(); };
   const problem = el("p", { role: "alert", hidden: true }, "הצילום לא הצליח. אפשר לנסות שוב.");
   const shapes = SHAPES.map(([id, name, picture]) => ({ id, button: el("button", { type: "button", onclick: () => choose(id) }, icon(picture), name) }));
   const titleButton = el("button", { type: "button", onclick: () => setTitled(!isTitled) }, icon("title"), "כותרת");
@@ -95,7 +97,10 @@ export function createPhotoMode({ draw, clock }: Tools): PhotoMode {
   };
   const take = async (): Promise<void> => {
     if (isBusy || node.hidden) return;
-    isBusy = shoot.disabled = true;
+    // Not disabled: that would take the focus away from somebody at a keyboard.
+    isBusy = true;
+    shoot.ariaBusy = "true";
+    result.hidden = true;
     tell(false);
     try {
       const [width, height] = PHOTO_SIZES[shape], { left, top, width: wide, height: high } = frame.getBoundingClientRect();
@@ -115,7 +120,8 @@ export function createPhotoMode({ draw, clock }: Tools): PhotoMode {
       console.error(reason);
       tell(true);
     } finally {
-      isBusy = shoot.disabled = false;
+      isBusy = false;
+      shoot.ariaBusy = "false";
     }
   };
   const close = (): void => {
@@ -143,5 +149,5 @@ export function createPhotoMode({ draw, clock }: Tools): PhotoMode {
   }, true);
   choose(shape);
   setTitled(true);
-  return { node, open, close };
+  return { node, isOpen: () => !node.hidden, open, close };
 }
