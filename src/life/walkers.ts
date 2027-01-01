@@ -1,6 +1,7 @@
 import type { City } from "../data/cityData";
 import { randomFrom } from "../data/random";
 import { poseAt } from "../scene/markings";
+import { canRide } from "./figures";
 
 export interface Walker { x: number; z: number; turn: number; style: number }
 interface Path { line: Float32Array; length: number; /** People keep between these distances from the line. */ from: number; to: number; isBusy: boolean; /** Set for the way over a painted crossing. */ crossing: number | null }
@@ -9,7 +10,7 @@ interface Person extends Walker { path: number; at: number; side: number; direct
 export interface Walkers {
   people: readonly Walker[];
   step(seconds: number, focus: { x: number; z: number }): void;
-  /** Lends out someone who walks near a place and can get there in a straight line; with `mayCrossTracks` also over a track, or from a crossing. */
+  /** Lends out someone who can ride, walks near a place and can get there in a straight line; with `mayCrossTracks` also over a track, or from a crossing. */
   borrow(x: number, z: number, reach: number, mayCrossTracks?: boolean): Walker | null;
   /** Lends out whoever is farthest from here, but only from out of sight. */
   borrowFar(x: number, z: number): Walker | null;
@@ -160,7 +161,7 @@ export function createWalkers(city: City, { roofAt, isRoad, isAsphalt = isRoad, 
     borrow: (x, z, reach, mayCrossTracks = false) => {
       // Whoever has just come over the crossing rests there; those who wait without a rest have just got off.
       const isAtCrossing = ({ isLent, isWaiting, rest, path }: Person): boolean => mayCrossTracks && !isLent && isWaiting && rest > 0 && paths[path].crossing !== null;
-      const close = people.filter((person) => (isStrolling(person) || isAtCrossing(person)) && Math.hypot(person.x - x, person.z - z) < reach).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+      const close = people.filter((person) => canRide(person.style) && (isStrolling(person) || isAtCrossing(person)) && Math.hypot(person.x - x, person.z - z) < reach).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
       const found = close.find((person) => isClear(person.x, person.z, x, z, mayCrossTracks ? isAsphalt : isRoad)) ?? null;
       if (found) found.isLent = true;
       return found;
@@ -169,7 +170,7 @@ export function createWalkers(city: City, { roofAt, isRoad, isAsphalt = isRoad, 
       let found: Person | null = null, most = OUT_OF_SIGHT_M;
       for (const person of people) {
         const far = Math.hypot(person.x - x, person.z - z);
-        if (!person.isLent && far > most) [found, most] = [person, far];
+        if (!person.isLent && far > most && canRide(person.style)) [found, most] = [person, far];
       }
       if (found) found.isLent = true;
       return found;
