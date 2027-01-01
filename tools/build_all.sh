@@ -6,4 +6,5 @@ python="${2:-python3}"
 for area in center old-city; do "$python" tools/build_scene.py "$1" "$area" public/data; done
 for area in center old-city; do "$python" tools/build_streets.py "$1" "$area" public/data & done
 wait
+node tools/pack_streets.mjs public/data public/data/old-city
 "$python" tools/build_hills.py public/data

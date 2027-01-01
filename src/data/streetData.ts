@@ -1,4 +1,6 @@
-/** What stands and lies in the streets. Written by tools/build_streets.py. */
+import { unpack } from "./packStreet";
+
+/** What stands and lies in the streets. Written by tools/build_streets.py and packed by tools/pack_streets.mjs. */
 export type SurfaceKind = "asphalt" | "sidewalk" | "stone" | "path";
 /** Bare stone, red and white (no stopping), blue and white (paid parking), red and yellow (bus stop), black and white (island). */
 export type KerbPaint = 0 | 1 | 2 | 3 | 4;
@@ -55,7 +57,8 @@ export interface RawStreet extends Record<PointKind, RawSpot[]> {
   step: number;
   /** Where the corners of the surfaces are counted from, in metres. Missing in older files, which count from the origin. */
   corner?: [x: number, z: number];
-  surfaces: Record<SurfaceKind, { xz: string; index: string }[]>;
+  /** Packed by tools/pack_streets.mjs, see packStreet.ts. */
+  surfaces: Record<SurfaceKind, string>;
   kerbs: { paint: KerbPaint; line: number[] }[];
   crossings: [...RawSpot, wide: number, deep: number, hasLights: 0 | 1, stopLine: number, ends: number][];
   strokes: { dash: [number, number]; wide: number; line: number[] }[];
@@ -73,13 +76,12 @@ export interface RawStreet extends Record<PointKind, RawSpot[]> {
   streetTrees: number[];
 }
 
-const bytes = (text: string): ArrayBuffer => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)).buffer;
 const toSpot = ([x, z, turn]: readonly number[]): Spot => ({ x, z, turn });
 const scaled = (values: ArrayLike<number>, by: number): Float32Array => Float32Array.from(values, (value) => value * by);
 
 export function parseStreet(raw: RawStreet): StreetDetails {
-  const surface = (kind: SurfaceKind): SurfaceBlock[] => raw.surfaces[kind].map((block) => ({
-    xz: Float32Array.from(new Int16Array(bytes(block.xz)), (value, i) => value * raw.step + (raw.corner?.[i % 2] ?? 0)), index: new Uint16Array(bytes(block.index)),
+  const surface = (kind: SurfaceKind): SurfaceBlock[] => unpack(raw.surfaces[kind]).map(({ xz, index }) => ({
+    xz: Float32Array.from(xz, (value, i) => value * raw.step + (raw.corner?.[i % 2] ?? 0)), index,
   }));
   const spots = (kind: PointKind): Spot[] => raw[kind].map(toSpot);
   return {

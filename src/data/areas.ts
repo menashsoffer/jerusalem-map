@@ -11,8 +11,8 @@ export interface Area {
 export interface Rect { minX: number; minZ: number; maxX: number; maxZ: number }
 
 export const AREAS: readonly [Area, ...Area[]] = [
-  { name: "center", folder: "", ground: { minX: -1297, minZ: -1214, maxX: 1303, maxZ: 1226 }, bytes: 5772386 },
-  { name: "old-city", folder: "old-city/", ground: { minX: 1303, minZ: -234, maxX: 2263, maxZ: 1346 }, bytes: 1559593 },
+  { name: "center", folder: "", ground: { minX: -1297, minZ: -1214, maxX: 1303, maxZ: 1226 }, bytes: 5766727 },
+  { name: "old-city", folder: "old-city/", ground: { minX: 1303, minZ: -234, maxX: 2263, maxZ: 1346 }, bytes: 1558354 },
 ];
 
 /** The lowest ground of all areas, in metres above the sea. */
