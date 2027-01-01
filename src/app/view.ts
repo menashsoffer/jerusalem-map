@@ -211,13 +211,14 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     camera.lookAt(target);
   };
   const moveTo = (x: number, z: number, distance: number, direction: Vector3): void => {
-    const isTakeOff = isInStreet;
+    // On from a planned way too: its target hangs in the air, and only another planned way leads down from there.
+    const isPlanned = isInStreet || flight?.arc !== undefined;
     setInStreet(false);
     // For these two seconds no hand can take over: in the middle there is nothing below the eye to turn around.
-    controls.enabled = !isTakeOff;
+    controls.enabled = !isPlanned;
     const to = new Vector3(x, groundAt(land.terrain, x, z) + 6, z);
     const eyeTo = to.clone().addScaledVector(direction.normalize(), distance);
-    flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), ...(isTakeOff ? { arc: arcTo(eyeTo, to), arrive: () => { controls.enabled = true; } } : {}) };
+    flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), ...(isPlanned ? { arc: arcTo(eyeTo, to), arrive: () => { controls.enabled = true; } } : {}) };
     refresh();
   };
 
