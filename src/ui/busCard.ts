@@ -11,6 +11,9 @@ export const agoText = (ms: number): string => {
   return minutes < 1 ? "עכשיו" : minutes === 1 ? "לפני דקה" : minutes === 2 ? "לפני 2 דקות" : minutes < 60 ? `לפני ${minutes} דקות` : "לפני יותר משעה";
 };
 
+/** What the button on a card of a bus does. */
+export interface RideButton { isRiding(): boolean; /** Not while walking. */ isPossible(): boolean; press(): void }
+
 export interface BusMoment { state: FeedState; /** How many buses are on the map. */ count: number; shownTime: number; newest: number; now: number }
 
 /** One line that always says whether the buses are live, late, missing or recorded. */
@@ -30,19 +33,23 @@ export interface LiveCard { node: HTMLElement; /** Writes the current times into
 const closeButton = (close: () => void): HTMLElement => el("button", { className: "round", type: "button", ariaLabel: "סגירה", onclick: close }, icon("close"));
 const row = (label: string, value: Node): HTMLElement => el("div", {}, el("dt", {}, label), el("dd", {}, value));
 
-export function busCard(name: LineName | null, close: () => void): LiveCard {
+export function busCard(name: LineName | null, close: () => void, ride: RideButton): LiveCard {
   const place = new Text(), last = new Text(), kind = new Text(), kindBox = el("p", { className: "service bus-kind" }, kind);
+  const rideText = new Text(), rideButton = el("button", { className: "tour-start", type: "button", onclick: () => ride.press() }, icon("bus"), rideText);
   const node = el("article", { className: "card" },
     el("header", {}, el("h2", {}, name?.short ? `קו ${name.short}` : "קו לא ידוע"), closeButton(close)),
     el("p", {}, name?.to ? `לכיוון ${name.to}` : "היעד לא התקבל"), kindBox,
     el("dl", { className: "bus-facts", ariaLive: "off" },
-      row("מוצג כפי שהיה ב־", place), row("דיווח אחרון מהאוטובוס", last), row("מפעיל", new Text(name?.operator || "לא התקבל")), row("נוסעים, דלתות ועצירות", new Text("המחשה, לא מהשידור"))));
+      row("מוצג כפי שהיה ב־", place), row("דיווח אחרון מהאוטובוס", last), row("מפעיל", new Text(name?.operator || "לא התקבל")), row("נוסעים, דלתות ועצירות", new Text("המחשה, לא מהשידור"))), rideButton);
   return {
     node,
     update: (moment, bus) => {
       const isRecorded = moment.state === "recorded";
       kindBox.dataset.state = bus ? moment.state : "old";
       kind.data = !bus ? "האוטובוס יצא מהמפה או הפסיק לדווח" : isRecorded ? "הקלטה, לא שידור חי" : moment.state === "live" ? "שידור חי" : "השידור מתעכב";
+      const text = ride.isRiding() ? "לעצור כאן" : "לנסוע עם האוטובוס";
+      if (rideText.data !== text) rideText.data = text;
+      rideButton.hidden = !ride.isRiding() && (!bus || !ride.isPossible());
       if (!bus) return;
       place.data = isRecorded ? `${clock.format(moment.shownTime)}, ${day.format(moment.shownTime)}` : `${clock.format(moment.shownTime)}, ${agoText(moment.now - moment.shownTime)}`;
       last.data = clock.format(isRecorded ? bus.passedFix : bus.lastFix);

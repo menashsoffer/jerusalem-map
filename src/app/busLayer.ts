@@ -4,6 +4,7 @@ import type { ShownBus } from "../live/busTracks";
 import { busCard, busInfo, statusText, type BusMoment, type LiveCard } from "../ui/busCard";
 import { el } from "../ui/dom";
 import type { Label, Labels } from "./labels";
+import type { View } from "./view";
 
 export interface BusLayer {
   setOn(isOn: boolean): void;
@@ -26,6 +27,7 @@ interface Tools {
   onChange(): void;
   /** Brings the eye to a bus whose number was pressed. */
   onPress(bus: ShownBus): void;
+  view: Pick<View, "ride" | "endRide" | "isRiding" | "isWalking">;
   refresh(): void;
   wait(): number;
 }
@@ -37,13 +39,14 @@ const TICK_MS = 500;
 
 /** Puts the real buses on the screen: their numbers, the card of a chosen one, and the line that says how fresh they are. */
 export function createBusLayer(live: LiveBuses, tools: Tools): BusLayer {
-  const { labels, isPhone } = tools;
+  const { labels, isPhone, view } = tools;
   let chosen: string | "info" | null = null, card: LiveCard | null = null, cardLine = "", signature = "", places: { bus: string; label: Label }[] = [];
   const statusLine = new Text(), status = el("button", { type: "button", id: "bus-status", onclick: () => open(chosen === "info" ? null : "info") }, el("i"), el("span", { role: "status" }, statusLine));
 
   const moment = (): BusMoment => ({ state: live.state, count: live.shown.length, shownTime: live.shownTime, newest: live.newest, now: Date.now() });
   const find = (bus: string | null): ShownBus | null => live.shown.find((other) => other.bus === bus) ?? null;
   const open = (next: typeof chosen): void => {
+    if (next !== chosen) view.endRide();
     chosen = next;
     card = null;
     tools.onChange();
@@ -53,6 +56,15 @@ export function createBusLayer(live: LiveBuses, tools: Tools): BusLayer {
     const own = find(bus);
     open(bus);
     if (own) tools.onPress(own);
+  };
+  const ride = {
+    isRiding: view.isRiding,
+    isPossible: () => !view.isWalking(),
+    press: () => {
+      const bus = chosen;
+      if (view.isRiding()) view.endRide(); else view.ride(() => find(bus), tick);
+      tick();
+    },
   };
   const nameKey = (lineRef: number): string => { const name = live.nameOf(lineRef); return name ? `${name.short}/${name.to}` : ""; };
 
@@ -96,12 +108,12 @@ export function createBusLayer(live: LiveBuses, tools: Tools): BusLayer {
 
   return {
     status, setOn,
-    close: () => { chosen = null; card = null; },
+    close: () => { chosen = null; card = null; view.endRide(); },
     card: () => {
       if (chosen === null) return null;
       const bus = find(chosen);
       if (!card) {
-        card = chosen === "info" ? busInfo(() => open(null)) : busCard(bus && live.nameOf(bus.lineRef), () => open(null));
+        card = chosen === "info" ? busInfo(() => open(null)) : busCard(bus && live.nameOf(bus.lineRef), () => open(null), ride);
         cardLine = bus ? nameKey(bus.lineRef) : "";
       }
       card.update(moment(), bus);
