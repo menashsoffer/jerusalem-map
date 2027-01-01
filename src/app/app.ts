@@ -457,7 +457,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     const index = building === undefined ? -1 : city.buildings.findIndex(({ id }) => id === building);
     select(index >= 0 ? index : null);
     const inside = keepInside(land.grounds, x, z, WALK_EDGE_M), isOnMap = inside.x === x && inside.z === z;
-    const spot = distance <= ON_FOOT_M && isOnMap ? standNear(isTaken, x, z) : null;
+    const spot = distance <= ON_FOOT_M && isOnMap ? standNear((toX, toZ, margin) => { const held = keepInside(land.grounds, toX, toZ, WALK_EDGE_M); return held.x !== toX || held.z !== toZ || isTaken(toX, toZ, margin); }, x, z) : null;
     if (spot) view.toStreet({ eye: spot, target: { x: spot.x + Math.sin(yaw) * 20, z: spot.z - Math.cos(yaw) * 20 }, pitch: -tilt });
     // Nobody can stand there, or not yet: then from above it.
     else if (distance <= ON_FOOT_M) view.see(x, z, 90, yaw, 0.7);
