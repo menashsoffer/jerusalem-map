@@ -80,4 +80,26 @@ describe("the switches of the map", () => {
     await flush();
     expect(log.filter((line) => line === "build people")).toHaveLength(4);
   });
+
+  it("says the truth after any quick presses, and never hangs", async () => {
+    const needs: Record<string, string[]> = { people: [], traffic: [], riders: ["people", "traffic"], buses: [] }, ids = Object.keys(needs);
+    let seed = 7;
+    const next = (below: number): number => { seed = (seed * 48271) % 2147483647; return seed % below; };
+    for (let round = 0; round < 60; round++) {
+      const parts = createParts(), onMap = new Set<string>(), wanted = new Set<string>();
+      for (const id of ids) parts.add({ id, needs: needs[id], isThrownAway: true, build: () => new Promise((done) => { setTimeout(done, next(3)); }), show: () => { onMap.add(id); }, hide: () => { onMap.delete(id); } });
+      const press = (id: string, isOn: boolean): void => {
+        void parts.set(id, isOn);
+        for (const other of isOn ? [id, ...needs[id]] : [id, ...ids.filter((one) => needs[one].includes(id))]) if (isOn) wanted.add(other); else wanted.delete(other);
+      };
+      for (let i = 0; i < 6; i++) {
+        const isOn = next(2) === 0;
+        for (const id of next(3) === 0 ? ids : [ids[next(4)]]) press(id, isOn);
+        if (next(2) === 0) await new Promise((done) => { setTimeout(done, next(3)); });
+      }
+      for (let i = 0; i < 50 && ids.some((id) => parts.state(id) === "loading"); i++) await new Promise((done) => { setTimeout(done, 1); });
+      expect(ids.map(parts.state)).toEqual(ids.map((id) => (wanted.has(id) ? "on" : "off")));
+      expect([...onMap].sort()).toEqual([...wanted].sort());
+    }
+  });
 });

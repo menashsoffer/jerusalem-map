@@ -6,10 +6,10 @@ import type * as Life from "../life/life";
 import { createWorld, type World } from "./world";
 
 /** Set, the cars and people of the next area cannot be built. */
-let isLifeBroken = false;
+let isLifeBroken: boolean | "traffic" = false;
 vi.mock("../life/life", async (load) => {
   const real = await load<typeof Life>();
-  return { ...real, createLife: (...all: Parameters<typeof Life.createLife>) => { if (isLifeBroken) throw new Error("No life"); return real.createLife(...all); } };
+  return { ...real, createLife: (...all: Parameters<typeof Life.createLife>) => { if (isLifeBroken === true || (isLifeBroken && all[6]?.traffic)) throw new Error("No life"); return real.createLife(...all); } };
 });
 
 /** A canvas that takes every stroke and shows nothing. */
@@ -122,7 +122,14 @@ describe("what is switched on", () => {
     settle();
     isLifeBroken = false;
     expect([...await wish]).toEqual(["people"]);
-    expect(log).toHaveBeenCalledTimes(1);
+    isLifeBroken = "traffic";
+    const most = own.setExtras({ street: true, people: true, traffic: true, riders: true, buses: false });
+    settle();
+    isLifeBroken = false;
+    // The people are there although the cars are not.
+    expect([...await most].sort()).toEqual(["riders", "traffic"]);
+    void own.setExtras({ ...OFF, street: true });
+    settle();
     log.mockRestore();
     const withStreet = things().length, again = own.setExtras({ ...OFF, street: true, people: true });
     settle();

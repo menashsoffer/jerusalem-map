@@ -69,6 +69,7 @@ export function createBusLayer(live: LiveBuses, tools: Tools): BusLayer {
     live.setOn(isOn);
     status.hidden = !isOn;
     if (!isOn && chosen !== null) open(null);
+    if (isOn && live.state !== "live") askedAt = -Infinity;
     if (isOn) ask();
     tick();
     tools.refresh();

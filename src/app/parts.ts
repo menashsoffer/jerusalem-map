@@ -14,7 +14,7 @@ export interface Parts {
   watch(listener: () => void): () => void;
 }
 
-interface Entry { part: Part; state: State; built: boolean; shown: boolean; want: boolean; job?: Promise<Result> }
+interface Entry { part: Part; state: State; built: boolean; shown: boolean; want: boolean; /** Counts the presses, so that only the newest one decides. */ turn: number; job?: Promise<Result> }
 type Result = "done" | "failed" | "cancelled";
 export function createParts(): Parts {
   const entries: Entry[] = [], listeners = new Set<() => void>(), queue: { entry: Entry; settle: (result: Result) => void }[] = [];
@@ -41,6 +41,7 @@ export function createParts(): Parts {
   };
   const want = (e: Entry): void => { // loading shows at once, also for what it needs
     e.want = true;
+    e.turn += 1;
     if (e.state === "off" || e.state === "failed") e.state = "loading";
     for (const id of needsOf(e)) { const need = find(id); if (need !== undefined) want(need); }
   };
@@ -52,16 +53,17 @@ export function createParts(): Parts {
     e.state = "off";
   };
   const run = async (e: Entry): Promise<void> => {
-    for (const id of needsOf(e)) {
-      const need = find(id);
-      if (need === undefined) continue;
-      await run(need);
-      if (need.state !== "on") { e.state = "failed"; notify(); return; } // what it needs failed: it never builds
-    }
+    const { turn } = e, needs = needsOf(e).flatMap((id) => find(id) ?? []);
+    do { // all of them, also when the first one is switched off again
+      await Promise.all(needs.map(run));
+      if (turn !== e.turn) return; // pressed again meanwhile: the newer press goes on from here
+    } while (needs.some(({ state }) => state === "loading"));
+    if (needs.some(({ state }) => state !== "on")) { e.state = e.want ? "failed" : "off"; notify(); return; } // what it needs failed: it never builds
     if (!e.want) { if (e.state !== "off") { e.state = "off"; notify(); } return; }
     if (e.built) { if (!e.shown) { e.part.show(); e.shown = true; } e.state = "on"; notify(); return; }
     const result = await build(e);
-    if (result === "cancelled") { if (!e.want) { e.state = "off"; notify(); } return; }
+    if (turn !== e.turn) return;
+    if (result === "cancelled") { if (e.want) return run(e); e.state = "off"; notify(); return; }
     if (result === "failed") { e.state = e.want ? "failed" : "off"; notify(); return; }
     e.built = e.want || !e.part.isThrownAway;
     if (!e.want) { e.state = "off"; notify(); return; } // built, but nobody wants to see it now
@@ -77,7 +79,7 @@ export function createParts(): Parts {
   return {
     add(part: Part): void {
       if (find(part.id) !== undefined) throw new Error(`a part called ${part.id} is already there`);
-      entries.push({ part, state: "off", built: false, shown: false, want: false });
+      entries.push({ part, state: "off", built: false, shown: false, want: false, turn: 0 });
     },
     state: (id: string): State => find(id)?.state ?? "off",
     set,

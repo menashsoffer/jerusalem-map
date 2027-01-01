@@ -121,6 +121,8 @@ export function createLiveBuses(
     refresh: async () => {
       const before = feed.newest;
       await feed.poll();
+      // Switched off while the source was being asked: nothing more is fetched.
+      if (!isOn) return;
       // On an empty street the newest position is the last bus that passed, and says nothing about how late the source is.
       if (feed.newest > before && feed.state !== "quiet") {
         lags.push(Math.max(0, now() - feed.newest));

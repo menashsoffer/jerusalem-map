@@ -104,7 +104,7 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
   let streets: readonly { mesh: Object3D; x: number; z: number; radius: number }[] = [];
   let scatters: readonly Scatter[] = [], wallThings: readonly Scatter[] = [], hasWallThings = true;
   /** What the cars and people that are there now were built for, and the light around the lamps. */
-  let lifeFor = "", moving: Extras | null = null, halos: ReturnType<typeof lampHalos> | null = null, night = 0;
+  let lifeFor = "", halos: ReturnType<typeof lampHalos> | null = null, night = 0;
   /** Colours of the layer that is on, for buildings that come later. */
   let domes: Object3D | null = null;
   let colours: ((index: number) => Rgb) | null = null;
@@ -225,20 +225,27 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
       }
       yield;
     }
-    const now = { ...extras() }, key = lifeKey(now);
-    if (key === lifeFor) return missing;
-    try {
-      const next = createLife({ ...city, lines: plan.lines }, roofFinder(), objects, vehicleGlass, quality, guests, { people: key[0] === "1", traffic: key[1] === "1", riders: key[2] === "1" });
-      dropLife();
-      [life, lifeFor, moving] = [next, key, now];
-      high.add(next.group);
-      setNight(night);
-    } catch (error) {
-      // Whatever was moving before goes on.
-      console.error(error);
-      missing.push(...IN_MOTION.filter((id) => now[id] && !(life && moving?.[id])));
+    const now = { ...extras() };
+    // One thing that cannot be built must not take the others along, so then it goes on with less.
+    for (const left of [now, { ...now, riders: false }, { ...now, traffic: false }, { ...now, people: false }, { ...now, people: false, traffic: false }]) {
+      const key = lifeKey(left), lost = IN_MOTION.filter((id) => now[id] && !left[id]);
+      if (left.riders && !(left.people && left.traffic)) lost.push("riders");
+      if (key === lifeFor) return [...missing, ...lost];
+      if (key === "") { dropLife(); return [...missing, ...lost]; }
+      try {
+        const next = createLife({ ...city, lines: plan.lines }, roofFinder(), objects, vehicleGlass, quality, guests, { people: key[0] === "1", traffic: key[1] === "1", riders: key[2] === "1" });
+        dropLife();
+        [life, lifeFor] = [next, key];
+        high.add(next.group);
+        setNight(night);
+        return [...missing, ...lost];
+      } catch (error) {
+        console.error(error);
+      }
+      yield;
     }
-    return missing;
+    dropLife();
+    return [...missing, ...IN_MOTION.filter((id) => now[id])];
   }
   const setNight = (amount: number): void => {
     night = amount;
