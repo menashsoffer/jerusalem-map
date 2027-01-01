@@ -2,7 +2,7 @@ import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from "
 
 export interface SkyLook { zenith: string; horizon: string; glow: string; clouds: number; stars: number; /** How much darker the clouds are than on a fine day, 0 to 1. */ gloom: number }
 
-export interface Sky { mesh: Mesh; /** `share`: how clearly the sun or the moon stands at `toSun`. */ show(look: SkyLook, toSun: Vector3, share: number): void; dispose(): void }
+export interface Sky { mesh: Mesh; /** `share`: how clearly the sun or the moon stands at `toSun`. */ show(look: SkyLook, toSun: Vector3, share: number): void }
 
 /** The sky as one shader: colour by height, a glow around the sun, drifting cloud shapes and stars at night. */
 export function createSky(radius: number): Sky {
@@ -46,7 +46,6 @@ export function createSky(radius: number): Sky {
   mesh.frustumCulled = false;
   return {
     mesh,
-    dispose: () => { mesh.geometry.dispose(); (mesh.material as ShaderMaterial).dispose(); },
     show: (look, toSun, share) => {
       uniforms.zenith.value.set(look.zenith);
       uniforms.horizon.value.set(look.horizon);

@@ -104,17 +104,16 @@ export function createLight(scene: Scene, renderer: WebGLRenderer, shadowSize: n
 
   // Glass, cars and wet-looking stone mirror this small picture of the same sky.
   const mirrors = new Map<string, WebGLRenderTarget>();
+  // Kept for good: building its shaders again for every light made the map stop for a moment while somebody drags the hour.
+  const room = new Scene(), copy = createSky(100), generator = new PMREMGenerator(renderer);
+  room.add(copy.mesh);
   const mirrorFor = (look: SkyLook, { mix, disc }: Moment, share: number): Texture => {
     // In steps, because the real light changes a little every minute.
     const key = [...HOURS.map((hour) => Math.round(mix[hour] * 10)), Math.round(disc.from[0] / 20), Math.round(share * 4), Math.round(look.clouds * 10), Math.round(look.gloom * 10)].join(), known = mirrors.get(key);
     if (known) return known.texture;
     for (const [old, mirror] of mirrors) if (mirrors.size >= MIRRORS) { mirror.dispose(); mirrors.delete(old); }
-    const room = new Scene(), copy = createSky(100), generator = new PMREMGenerator(renderer);
     copy.show(look, toDisc, share);
-    room.add(copy.mesh);
     const mirror = generator.fromScene(room, 0.02, 1, 200);
-    generator.dispose();
-    copy.dispose();
     mirrors.set(key, mirror);
     return mirror.texture;
   };
