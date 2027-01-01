@@ -11,7 +11,7 @@
 *.parquet
 .env*
 !.env.example
-node_modules/
+node_modules
 dist/
 __pycache__/
 dist-public/

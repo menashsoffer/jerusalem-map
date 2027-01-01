@@ -25,22 +25,36 @@ function freeSpot(isTaken: (x: number, z: number, margin?: number) => boolean, f
   return { x: focus.x, z: focus.z + LOOK_AHEAD_M };
 }
 
-/** A place to stand on the pavement of a lively street near `focus`, looking along the street. */
-export function streetView(city: City, isTaken: (x: number, z: number, margin?: number) => boolean, focus: { x: number; z: number }): StreetView {
-  const isNear = (x: number, z: number): boolean => Math.hypot(x - focus.x, z - focus.z) < SEARCH_M;
+/** A point ahead on the side where one sees farthest. */
+function openWay(isTaken: (x: number, z: number, margin?: number) => boolean, eye: { x: number; z: number }): { x: number; z: number } {
+  let best = { x: eye.x, z: eye.z + LOOK_AHEAD_M }, farthest = -1;
+  for (let side = 0; side < 16; side++) {
+    const dx = Math.cos((side * Math.PI) / 8), dz = Math.sin((side * Math.PI) / 8);
+    let open = 0;
+    while (open < 120 && !isTaken(eye.x + dx * (open + 3), eye.z + dz * (open + 3), 0.3)) open += 3;
+    if (open > farthest) { farthest = open; best = { x: eye.x + dx * LOOK_AHEAD_M, z: eye.z + dz * LOOK_AHEAD_M }; }
+  }
+  return best;
+}
+
+/** A place to stand on the pavement of a lively street near `focus`, looking along the street. `searchM`: how far it may be. */
+export function streetView(city: City, isTaken: (x: number, z: number, margin?: number) => boolean, focus: { x: number; z: number }, searchM = SEARCH_M): StreetView {
+  const isNear = (x: number, z: number): boolean => Math.hypot(x - focus.x, z - focus.z) < searchM;
   const lamps = city.street.lamps.filter(({ x, z }) => isNear(x, z)).map(({ x, z }) => [x, z] as const), trees: (readonly [number, number])[] = [];
   for (const points of [city.trees, city.street.streetTrees]) {
     for (let i = 0; i < points.length; i += 2) if (isNear(points[i], points[i + 1])) trees.push([points[i], points[i + 1]]);
   }
   let best: StreetView | null = null, bestScore = -Infinity;
+  const isPressed = searchM < SEARCH_M, couldBeNear = (line: Float32Array, lengthM: number): boolean => (isPressed ? Math.hypot(line[0] - focus.x, line[1] - focus.z) < searchM + lengthM : isNear(line[0], line[1]));
   for (const { line, lengthM, width, roadClass } of city.roads) {
-    if (lengthM < 45 || !LIVELY[roadClass] || !isNear(line[0], line[1])) continue;
+    if (lengthM < 45 || !LIVELY[roadClass] || !couldBeNear(line, lengthM)) continue;
     for (let share = 0.08; share < 0.7; share += 0.04) {
     const at = lengthM * share, pose = poseAt(line, at), ahead = poseAt(line, Math.min(lengthM, at + LOOK_AHEAD_M)), side = width / 2 + 0.9;
     const hasCrossing = city.street.crossings.some(({ x, z }) => {
       const forward = (x - pose.x) * pose.dx + (z - pose.z) * pose.dz;
       return forward > 9 && forward < 34 && Math.hypot(x - pose.x, z - pose.z) < 38;
     });
+    if (isPressed && !isNear(pose.x, pose.z)) continue;
     const score = LIVELY[roadClass] + (hasCrossing ? 60 : 0) + Math.min(40, lengthM * 0.2) - Math.hypot(pose.x - focus.x, pose.z - focus.z);
     if (score <= bestScore) continue;
     const eye = { x: pose.x - pose.dz * side, z: pose.z + pose.dx * side };
@@ -55,5 +69,7 @@ export function streetView(city: City, isTaken: (x: number, z: number, margin?: 
     best = { eye, target: { x: ahead.x - ahead.dz * side * 0.2, z: ahead.z + ahead.dx * side * 0.2 } };
     }
   }
-  return best ?? { eye: freeSpot(isTaken, focus), target: focus };
+  if (best) return best;
+  const eye = freeSpot(isTaken, focus);
+  return { eye, target: isPressed ? openWay(isTaken, eye) : focus };
 }
