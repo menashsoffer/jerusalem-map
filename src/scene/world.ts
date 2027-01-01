@@ -34,6 +34,8 @@ export interface World {
   pickLandmark(raycaster: Raycaster): LandmarkHit | null;
   /** Everything of stone that stands now. */
   solids(): Object3D[];
+  /** The landmarks that stand now. */
+  landmarks(): Object3D[];
   /** The light of a moment, and how many windows are lit. Call `relight` after it. */
   show(moment: Moment): void;
   /** The weather over the city, or null for the fine day that was painted by hand. Call `relight` after it. */
@@ -221,6 +223,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
       return hits.sort((a, b) => a.distance - b.distance)[0] ?? null;
     },
     solids: () => districts.flatMap(({ standing }) => (standing ? [standing.buildings.group, standing.landmarks.group] : [])),
+    landmarks: () => districts.flatMap(({ standing }) => (standing ? [standing.landmarks.group] : [])),
     clearAir: (next) => {
       light.clear(next);
       if (isData === next) return;
