@@ -16,8 +16,8 @@ export interface FoundItem { index: number; building: Building; finding: Finding
 
 const LIST_LIMIT = 40;
 const TRUTH = [
-  ["מומצא", "התושבים, הגילים, הארנונה, העסקים, הסתירות, הפניות למוקד, הניקיון, גני הילדים והמשפחתונים."],
-  ["אמיתי", "קווי המתאר של המבנים, הרחובות וכיווני הנסיעה, מעברי החציה, הצמתים המרומזרים, תחנות האוטובוס ו־49 ספסלים. מיקומי האוטובוסים אמיתיים, באיחור של כמה דקות או בהקלטה. המקלטים הציבוריים אמיתיים, נכון ליוני 2025."],
+  ["מומצא", "התושבים והגילים של כל מבנה, הארנונה, העסקים, הסתירות, הפניות למוקד, הניקיון, גני הילדים והמשפחתונים."],
+  ["אמיתי", "קווי המתאר של המבנים, הרחובות וכיווני הנסיעה, מעברי החציה, הצמתים המרומזרים, תחנות האוטובוס ו־49 ספסלים. מיקומי האוטובוסים אמיתיים, באיחור של כמה דקות או בהקלטה. המקלטים הציבוריים אמיתיים, נכון ליוני 2025. שכבות הגילים והעולים לפי אזור הן נתוני הלמ״ס, 2024 ו־2022."],
   ["לפי התקן, לא לפי סקר", "סימון הכביש, החצים, התמרורים וצבעי אבני השפה. הם לא מראים איפה מותר לחנות."],
   ["המחשה", "רוב הגבהים, החזיתות והגגות, החנויות והשלטים, המכוניות, הרכבת הקלה, האנשים, הנוסעים, הדלתות והעצירות בתחנה גם באוטובוסים האמיתיים, הפנסים, שאר ריהוט הרחוב ורוב העצים."],
 ] as const;
@@ -57,12 +57,15 @@ export function findingsPanel(
     shown.length > LIST_LIMIT ? el("p", {}, `מוצגות ${LIST_LIMIT} הראשונות. כולן מסומנות במפה.`) : null);
 }
 
-export function heatPanel(active: HeatKind, max: number, cellM: number, hideBelow: number, missing: number, choose: (kind: HeatKind) => void): HTMLElement {
+/** `active` is null while one of the real layers is on, because only one of them colours the ground. */
+export function heatPanel(active: HeatKind | null, max: number, cellM: number, hideBelow: number, missing: number, choose: (kind: HeatKind) => void, real: HTMLElement): HTMLElement {
   return el("section", {},
-    heading(`מפת חום: ${HEAT_NAMES[active]}`, "נתונים מומצאים."),
+    // What is real comes first and stands apart from what is made up.
+    heading("מפות חום"), real,
+    el("p", { className: "made-up" }, "נתונים מומצאים:"),
     el("div", { className: "chips" }, ...(Object.keys(HEAT_NAMES) as HeatKind[]).map((kind) => chip(HEAT_NAMES[kind], kind === active, () => choose(kind)))),
-    el("div", { className: "ramp" }, el("i"), el("span", {}, "מעט"), el("span", {}, `${number(max)} ומעלה ${HEAT_UNITS[active]}`)),
-    el("p", {}, `משבצת של ${cellM} מ׳. משבצת אפורה: פחות מ־${hideBelow} אנשים או נתון חסר, ולכן היא מוסתרת. ${number(missing)} מבנים בלי נתון לא נספרו.`));
+    active && el("div", { className: "ramp" }, el("i"), el("span", {}, "מעט"), el("span", {}, `${number(max)} ומעלה ${HEAT_UNITS[active]}`)),
+    active && el("p", {}, `משבצת של ${cellM} מ׳. משבצת אפורה: פחות מ־${hideBelow} אנשים או נתון חסר, ולכן היא מוסתרת. ${number(missing)} מבנים בלי נתון לא נספרו.`));
 }
 
 export function cleanedAgo(hours: number): string {

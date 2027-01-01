@@ -7,7 +7,8 @@ export const SHELTER_COUNT = 55;
 const UNKNOWN = new Set(["לא ידוע", "לא צוין"]);
 
 /** Sets the few real data apart from everything that is made up. */
-export const realLabel = (): HTMLElement => el("span", { className: "real-label" }, "נתון אמיתי · יוני 2025");
+export const realLabel = (when: string | null): HTMLElement => el("span", { className: "real-label" }, when ? `נתון אמיתי · ${when}` : "נתון אמיתי");
+const WHEN = "יוני 2025";
 
 /** The pin and the look of the card were drawn by Muse for this map: an arched doorway in a pointed shield. */
 export function shelterPin(): SVGSVGElement {
@@ -29,12 +30,12 @@ export function shelterSwitch(state: LayerState, file: ShelterFile | null, toggl
   const word = { off: null, loading: "נטען", on: null, failed: "לא נטען · לנסות שוב" }[state];
   const chip = el("button", { type: "button", className: "chip", ariaPressed: String(state === "on" || state === "loading"), ariaBusy: String(state === "loading"), onclick: toggle }, `מקלטים ${SHELTER_COUNT}`, word && ` · ${word}`);
   chip.dataset.state = state;
-  return el("div", { className: "real" }, chip, realLabel(), state === "on" && file ? el("a", { href: file.url, target: "_blank", rel: "noopener" }, file.credit) : null);
+  return el("div", { className: "real shelters" }, chip, realLabel(WHEN), state === "on" && file ? el("a", { href: file.url, target: "_blank", rel: "noopener" }, file.credit) : null);
 }
 
 export function shelterCard(shelter: Shelter, { credit, url }: ShelterFile, close: () => void): HTMLElement {
   return el("article", { className: "card shelter" },
-    el("header", {}, el("div", {}, realLabel(), el("h2", {}, `מקלט ${shelter.id}`)), el("button", { className: "round", type: "button", ariaLabel: "סגירה", onclick: close }, icon("close"))),
+    el("header", {}, el("div", {}, realLabel(WHEN), el("h2", {}, `מקלט ${shelter.id}`)), el("button", { className: "round", type: "button", ariaLabel: "סגירה", onclick: close }, icon("close"))),
     el("dl", { className: "bus-facts" }, ...shelterFacts(shelter).map(({ label, value }) => el("div", {}, el("dt", {}, label), el("dd", { className: UNKNOWN.has(value) ? "unknown" : "" }, value)))),
     el("div", { className: "foot" }, el("strong", {}, "לא לשעת חירום. המפה לא יודעת אם המקלט פתוח."), el("a", { href: url, target: "_blank", rel: "noopener" }, credit)));
 }

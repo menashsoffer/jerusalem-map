@@ -1,5 +1,6 @@
 import { Mesh, MeshBasicMaterial, WebGLRenderer, type Raycaster } from "three";
 import type { City } from "../data/cityData";
+import { AREAS } from "../data/areas";
 import { createDemoCity, type DemoCity, type Place } from "../data/demoCity";
 import { distanceToLine } from "../data/geometry";
 import { joinCity } from "../data/joinCity";
@@ -15,6 +16,7 @@ import type { Extent } from "../scene/surroundings";
 import { groundAt, groundRect, terrainGeometry } from "../scene/terrain";
 import type { Extras } from "../scene/district";
 import { createWorld } from "../scene/world";
+import { AREA_LOOK, areaSwitch, NO_NUMBER } from "../ui/areaCard";
 import { buildingCard, buildingTitle, landmarkCard } from "../ui/buildingCard";
 import { el, icon, need, type IconName } from "../ui/dom";
 import { cleanedAgo, findingsPanel, heatPanel, introPanel, routePanel, servicesPanel, type FoundItem, type HeatKind, type ServiceLayers } from "../ui/panels";
@@ -26,6 +28,7 @@ import { findStories, type Spot, type Step } from "../tour/stories";
 import { createTour } from "../tour/tour";
 import { createBusLayer } from "./busLayer";
 import { keepChoices as rememberParts, readChoices } from "./choices";
+import { createAreaLayer } from "./areaLayer";
 import { createLabels, type Label } from "./labels";
 import { FLAGGED, HEAT_CELL_M, heatLayer, hideBelow, listFindings, QUIET } from "./layers";
 import { cityNames } from "./names";
@@ -153,12 +156,14 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     }))];
   };
   const showLayer = (): void => {
-    const layer = mode === "heat" ? heatLayer(city, demo, heat, plan.isCounted) : null;
+    // Real numbers by area take the place of the made-up heat, and then no building has a colour of its own.
+    const real = mode === "heat" && !tour.isOpen() ? areas.set : null, layer = mode === "heat" && !real ? heatLayer(city, demo, heat, plan.isCounted) : null;
     const flagged = new Set(mode === "findings" ? found.filter((item) => !rule || item.finding.rule === rule).map((item) => item.index) : []);
-    const colourOf = layer?.colourOf ?? (mode === "findings" ? (index: number) => (flagged.has(index) ? FLAGGED : QUIET) : null);
+    const colourOf = layer?.colourOf ?? (real ? () => QUIET : mode === "findings" ? (index: number) => (flagged.has(index) ? FLAGGED : QUIET) : null);
     world.paint(colourOf);
     world.showWallThings(mode !== "heat" && mode !== "findings");
-    overlays.showHeat(layer?.grid ?? null);
+    if (real) overlays.showAreas(real, AREA_LOOK[real.layer].steps, NO_NUMBER);
+    else overlays.showHeat(layer?.grid ?? null);
     overlays.showCleaning(mode === "services" && services.cleaning ? demo.cleaning : null);
     overlays.showRoute(mode === "route" && survey ? survey.lines : tourLines);
     labels.setPins(pins());
@@ -174,7 +179,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
       case "findings": return findingsPanel(found, rule, {
         filter: (next) => { rule = next; showLayer(); showPanel(); }, open: (index) => select(index, true), toRoute: () => suggest(DEFAULT_STOPS),
       });
-      case "heat": return heatPanel(heat, heatMax, HEAT_CELL_M, hideBelow(heat), heatMissing, (kind) => { heat = kind; showLayer(); showPanel(); });
+      case "heat": return heatPanel(areas.set ? null : heat, heatMax, HEAT_CELL_M, hideBelow(heat), heatMissing, (kind) => { heat = kind; areas.off(); showLayer(); showPanel(); }, areaSwitch(areas.layer, areas.state, areas.set, areas.press));
       case "services": return servicesPanel(services, demo, (layer) => { services[layer] = !services[layer]; showLayer(); showPanel(); }, realSwitch());
       case "route": return routePanel(survey?.route ?? null, new Map([...chosen].map((index) => [String(index), { index, building: city.buildings[index] }])), {
         open: (index) => select(index, true), remove: toggleStop, suggest, copy: copyList,
@@ -184,7 +189,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   const showPanel = (): void => {
     const step = tour.card();
     if (step) { panel.replaceChildren(step); panel.scrollTop = 0; return; }
-    const index = selected, moving = busLayer.card(), card = moving ?? shelters.card();
+    const index = selected, moving = busLayer.card(), card = moving ?? shelters.card() ?? areas.card();
     document.body.classList.toggle("has-card", index !== null || card !== null);
     if (card) { panel.replaceChildren(card); if (!moving) panel.scrollTop = 0; return; }
     const place = demo.places.find((candidate) => candidate.building === index);
@@ -262,7 +267,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   };
   const busLayer = createBusLayer(buses, {
     labels, isPhone, groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, wait: () => feed.wait(),
-    onChange: () => { tour.leave(); selected = null; shelters.close(); overlays.select(null); showPanel(); },
+    onChange: () => { tour.leave(); selected = null; shelters.close(); areas.close(); overlays.select(null); showPanel(); },
     onPress: ({ x, z }) => { if (!view.isWalking()) view.flyTo(x, z, BUS_VIEW_M, true); },
   });
   const realSwitch = (): HTMLElement => shelterSwitch(shelters.state, shelters.file, shelters.toggle);
@@ -279,16 +284,43 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     onFew: (all) => { if (!view.isWalking() && !isBusy()) showShelters(looksAlong(screenNow()) ? densest(all, UPRIGHT_PART_M) : all, { x: 0, z: 1 }); },
     onState: () => {
       // Only the switch is drawn again. Whatever else is open stays as it is.
-      const old = panel.querySelector(".real"), hadFocus = old?.contains(document.activeElement);
+      const old = panel.querySelector(".real.shelters"), hadFocus = old?.contains(document.activeElement);
       old?.replaceWith(realSwitch());
-      if (hadFocus) panel.querySelector<HTMLElement>(".real button")?.focus({ preventScroll: true });
+      if (hadFocus) panel.querySelector<HTMLElement>(".real.shelters button")?.focus({ preventScroll: true });
     },
     onChoice: () => { selected = null; busLayer.close(); overlays.select(null); showPanel(); },
     onPress: (members) => { if (view.isWalking()) return; if (members.length > 1) showShelters(members); else view.flyTo(members[0].x, members[0].z); },
   });
-  const closeCards = (): void => { busLayer.close(); shelters.close(); };
+  const areas = createAreaLayer({
+    load: (layer) => Promise.all(AREAS.map(async ({ folder }) => insidePage(folder + layer) ?? await fetchJson(`./data/${folder}${layer}.json`, 20_000))),
+    onState: (hadCard) => {
+      if (mode !== "heat" || tour.isOpen()) return;
+      showLayer();
+      if (hadCard) return showArea();
+      if (isBusy()) return;
+      const focused = document.activeElement instanceof HTMLElement && panel.contains(document.activeElement) ? document.activeElement.dataset.layer : undefined;
+      showPanel();
+      if (focused) panel.querySelector<HTMLElement>(`[data-layer="${focused}"]`)?.focus({ preventScroll: true });
+    },
+    onChoice: () => showArea(),
+  });
+  /** The card and the borders of the chosen area, or neither. */
+  const showArea = (): void => {
+    selected = null;
+    busLayer.close();
+    if (areas.chosen) overlays.selectArea(areas.chosen); else overlays.select(null);
+    showPanel();
+    view.refresh();
+  };
+  const closeCards = (): void => { busLayer.close(); shelters.close(); areas.close(); };
   view.onTap((raycaster) => {
     if (busLayer.tap(raycaster, () => Math.min(...([[world.solids(), BUS_BEHIND_M.stone], [[tapGround], BUS_BEHIND_M.ground]] as const).map(([things, more]) => (raycaster.intersectObjects([...things], true)[0]?.distance ?? Infinity) + more)))) return;
+    if (mode === "heat" && !tour.isOpen() && areas.set) {
+      // Whatever stands there, the area is what has a number. Beside all areas the tap only closes the card.
+      const point = raycaster.intersectObjects([...world.solids(), tapGround], true)[0]?.point;
+      if (!point || !areas.choose(point.x, point.z)) select(null);
+      return;
+    }
     const landmark = world.pickLandmark(raycaster);
     // A building in front of a landmark wins.
     raycaster.far = landmark?.distance ?? Infinity;
@@ -388,6 +420,7 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
     tapGround.geometry = terrainGeometry(city.terrain);
     nameAll();
     showLayer();
+    if (areas.chosen) overlays.selectArea(areas.chosen);
     // The counts in the panel of the mode have grown. A card that is open stays as it is.
     if (!isBusy()) showPanel();
   };

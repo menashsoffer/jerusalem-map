@@ -10,6 +10,9 @@
 | [Photograph of an Urbos 100 in Jerusalem](https://en.wikipedia.org/wiki/File:UrbosJerusalemCrop.jpg) by Alexlal24 | CC0 | Looked at while modelling the tram. Not in the page. |
 | Bus positions and line names from the Israeli Ministry of Transport, through [Open Bus Stride](https://github.com/hasadna/open-bus-stride-api) of the Public Knowledge Workshop | No explicit licence found on 2026-12-31, see `docs/live-buses.md`. The code of the API is MIT and is not in the page. | Live buses, and the short recording in `public/data/buses.json`. |
 | [Public shelters](https://jerusalem.datacity.org.il/dataset/public-shelters), open data portal of Jerusalem, June 2025 | ODbL 1.0 | The 55 shelters inside the map, in `public/data/shelters.json`, which is offered under the same licence. See `docs/shelters.md`. |
+| Ages by statistical area: [population 2024 by the areas of 2022](https://www.cbs.gov.il/he/publications/DocLib/2022/%D7%A7%D7%98%D7%9C%D7%95%D7%92/1.%20%D7%99%D7%99%D7%A9%D7%95%D7%91%D7%99%D7%9D%20%D7%95%D7%97%D7%9C%D7%95%D7%A7%D7%95%D7%AA%20%D7%92%D7%90%D7%95%D7%92%D7%A8%D7%A4%D7%99%D7%95%D7%AA/statisticalareas_demography2024.gdb.zip), Israel Central Bureau of Statistics | [Licence of the Bureau, version 2.1](https://www.cbs.gov.il/he/Pages/%D7%A8%D7%99%D7%A9%D7%99%D7%95%D7%9F-%D7%A9%D7%99%D7%9E%D7%95%D7%A9.aspx) | `public/data/ages.json` and `public/data/old-city/ages.json`. Shares counted by us, borders cut to the map. Full credit [below](#credit-of-the-central-bureau-of-statistics), see `docs/real-areas.md`. |
+| Immigrants by statistical area: [census of 2022, selected data](https://www.cbs.gov.il/he/publications/LochutTlushim/2025/Selected%20data%2C%20by%20localities%20and%20statistical%20areas%20-%20the%202022%20Census.xlsx), Israel Central Bureau of Statistics | The same | `public/data/immigrants.json` and `public/data/old-city/immigrants.json`, in the same way. |
+| [Dictionary of statistical areas](https://data.gov.il/he/datasets/cio/data-dictionary-asset/6dcd0362-93dc-440f-86bf-ed50e96ea877), Israel National Digital Agency | Other (Open), as its page says | The names of the areas, shortened by us. |
 | Photographs of the landmarks on Wikimedia Commons, listed [below](#photographs-of-the-landmarks) | Public domain, CC BY, CC BY-SA | Looked at and measured while modelling. None of them, and no texture made from them, is in the page. |
 | [Private and commercial vehicles](https://data.gov.il/dataset/private-and-commercial-vehicles), Israeli Ministry of Transport | Licence not checked. Only shares counted from it are used, no records. | How common each kind and colour of car is, see `docs/vehicles.md`. |
 | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | Public domain, with credit: SRTM and GMTED2010 data courtesy of the U.S. Geological Survey; global ETOPO1 terrain data: U.S. National Oceanic and Atmospheric Administration. More on its attribution page. | Heights of the ground. |
@@ -20,6 +23,13 @@ Sources of facts and measurements are named in `docs/`. No text or pictures of t
 Tools that are not part of the page: Vite, Vitest and TypeScript build and test it (versions in `package-lock.json`); the Python libraries in `tools/requirements.txt` build the map data.
 
 Looked at and not used: osm2streets, JakSim, osm_3d_model and Streets GL (our own rules for Israeli roads were needed), 3DStreet (AGPL), Kenney's Car Kit (not checked). Nothing was taken from Google Maps, Street View or Google Earth, whose terms forbid it.
+
+## Credit of the Central Bureau of Statistics
+
+The wording that its licence asks for. The Bureau has not approved this map and does not stand behind it.
+
+- הלשכה המרכזית לסטטיסטיקה (הלמ"ס), אזורים סטטיסטיים 2022, אוכלוסייה 2024, (1.1.2027), ניתן לצפייה באתר: <https://www.cbs.gov.il/he/publications/DocLib/2022/%D7%A7%D7%98%D7%9C%D7%95%D7%92/1.%20%D7%99%D7%99%D7%A9%D7%95%D7%91%D7%99%D7%9D%20%D7%95%D7%97%D7%9C%D7%95%D7%A7%D7%95%D7%AA%20%D7%92%D7%90%D7%95%D7%92%D7%A8%D7%A4%D7%99%D7%95%D7%AA/statisticalareas_demography2024.gdb.zip> מועתק ומופץ כמות שהוא – as is – על פי רישיון שימוש של הלמ"ס בכתובת אתר האינטרנט <https://www.cbs.gov.il/he/Pages/%D7%A8%D7%99%D7%A9%D7%99%D7%95%D7%9F-%D7%A9%D7%99%D7%9E%D7%95%D7%A9.aspx>.
+- הלשכה המרכזית לסטטיסטיקה (הלמ"ס), מפקד האוכלוסין 2022, נתונים נבחרים לפי אזור סטטיסטי, (1.1.2027), ניתן לצפייה באתר: <https://www.cbs.gov.il/he/publications/LochutTlushim/2025/Selected%20data%2C%20by%20localities%20and%20statistical%20areas%20-%20the%202022%20Census.xlsx> מועתק ומופץ כמות שהוא – as is – על פי רישיון שימוש של הלמ"ס בכתובת אתר האינטרנט <https://www.cbs.gov.il/he/Pages/%D7%A8%D7%99%D7%A9%D7%99%D7%95%D7%9F-%D7%A9%D7%99%D7%9E%D7%95%D7%A9.aspx>.
 
 ## Photographs of the landmarks
 
