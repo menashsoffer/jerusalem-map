@@ -36,15 +36,23 @@ export function wordsOf({ sky, temperatureC, at }: Weather, now: number): { name
   return { name: SKIES[sky][0], degrees: `${Math.round(temperatureC) + 0}°`, age: now - at > HOUR_MS ? ageWords(now - at) : null };
 }
 
-export interface WeatherChip { node: HTMLElement; /** Null hides it. `isTest`: made up, and it says so. */ show(weather: Weather | null, now: number, isTest: boolean): void }
+export interface WeatherChip { node: HTMLElement; /** Null hides it. `isTest`: made up, and it says so. */ show(weather: Weather | null, now: number, isTest: boolean): void; /** Switched on, but there is nothing to show yet, or nothing fresh enough any more. */ wait(): void }
 
 /** The weather outside in one glance. Pictures and idea by Muse for this map. The credit beside it is what the licence of the data asks for. */
 export function createWeatherChip(): WeatherChip {
   const picture = el("span", { className: "picture" }), warmth = el("b"), word = el("span"), note = el("small");
   const node = el("div", { id: "weather", hidden: true }, picture, warmth, word, note);
-  node.setAttribute("role", "img");
+  node.setAttribute("role", "group");
+  node.ariaLabel = "מזג האוויר בירושלים";
   return {
     node,
+    wait: () => {
+      node.hidden = false;
+      picture.replaceChildren();
+      warmth.textContent = word.textContent = "";
+      node.classList.remove("old");
+      note.replaceChildren("ממתין לנתון");
+    },
     show: (weather, now, isTest) => {
       node.hidden = weather === null;
       if (!weather) return;
@@ -55,7 +63,6 @@ export function createWeatherChip(): WeatherChip {
       node.classList.toggle("old", age !== null);
       const source = isTest ? "בדיקה" : el("a", { href: "https://open-meteo.com/", target: "_blank", rel: "noopener" }, "Open-Meteo");
       note.replaceChildren(...(age ? [`${age} · `, source] : [source]));
-      node.ariaLabel = `מזג האוויר בירושלים: ${name}, ${degrees.slice(0, -1)} מעלות${age ? `, ${age}` : ""}${isTest ? ", בדיקה" : ""}`;
     },
   };
 }

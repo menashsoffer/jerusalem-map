@@ -11,7 +11,7 @@ const setUp = (reply: () => Promise<unknown>, search = "") => {
   const drawn: (Weather | null)[] = [], fetchJson = vi.fn(reply), chip = { node: {} as HTMLElement, words: null as string | null, show(weather: Weather | null, now: number, isTest: boolean) {
     const { name, degrees, age } = weather ? wordsOf(weather, now) : {};
     this.words = weather && [degrees, name, age, isTest && "test"].filter(Boolean).join(" ");
-  } }, layer = createWeatherLayer({ chip, fetchJson, search, onChange: (weather) => { drawn.push(weather); } });
+  }, wait() { this.words = "waiting"; } }, layer = createWeatherLayer({ chip, fetchJson, search, onChange: (weather) => { drawn.push(weather); } });
   return { chip, drawn, fetchJson, layer };
 };
 beforeEach(() => {
@@ -65,13 +65,22 @@ describe("the weather switch", () => {
     await vi.advanceTimersByTimeAsync(2 * 3_600_000);
     expect(chip.words).toContain("לפני שעתיים");
     await vi.advanceTimersByTimeAsync(75 * 60_000);
-    expect(chip.words).toBeNull();
+    // Still switched on, so it says that it has nothing.
+    expect([chip.words, layer.isFalling()]).toEqual(["waiting", false]);
+    layer.hide();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    layer.show();
+    expect(chip.words).toBe("waiting");
+    isDown = false;
+    await vi.advanceTimersByTimeAsync(16 * 60_000);
+    expect(chip.words).toBe("0° גשם");
   });
   it("calls made-up weather a test, and asks nobody for it", async () => {
     const { chip, fetchJson, layer } = setUp(async () => answer(), "?weather=snow");
     await layer.load();
     layer.show();
     expect(fetchJson).not.toHaveBeenCalled();
+    expect([layer.isTest, setUp(async () => answer(), "?weather=lava").layer.isTest]).toEqual([true, false]);
     expect(chip.words).toBe("0° שלג test");
   });
   it("asks nothing while the page is hidden, and at once when somebody comes back", async () => {

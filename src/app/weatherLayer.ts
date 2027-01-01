@@ -4,6 +4,8 @@ import type { WeatherChip } from "../ui/weatherChip";
 export interface WeatherLayer {
   /** Asks for the weather. Fails when there is none to show. */
   load(): Promise<void>;
+  /** The address asks for made-up weather. */
+  readonly isTest: boolean;
   show(): void;
   hide(): void;
   /** Something falls from the sky, so the map has to keep moving. */
@@ -17,7 +19,7 @@ export function createWeatherLayer({ chip, fetchJson, search, onChange }: Tools)
   let isOn = false, timer = 0, isLate = false, drawn: Weather | null = null;
   const draw = (): void => {
     const weather = isOn ? test ?? feed.now() : null;
-    chip.show(weather, test ? test.at : Date.now(), test !== null);
+    if (isOn && !weather) chip.wait(); else chip.show(weather, test ? test.at : Date.now(), test !== null);
     if (weather === drawn) return;
     drawn = weather;
     onChange(weather);
@@ -36,6 +38,7 @@ export function createWeatherLayer({ chip, fetchJson, search, onChange }: Tools)
   };
   document.addEventListener("visibilitychange", () => { if (isOn && isLate && !document.hidden) void ask(); });
   return {
+    isTest: test !== null,
     load: async () => {
       if (test) return;
       await feed.refresh();

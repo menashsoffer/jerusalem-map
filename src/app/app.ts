@@ -53,7 +53,7 @@ const DEFAULT_STOPS = 10;
 const WALK_NAMES_M = 110;
 const BUS_VIEW_M = 170;
 const FOLLOW_SUN_MS = 60_000;
-const WEATHER_WAIT_MS = 15_000;
+const WEATHER_WAIT_MS = 8_000;
 /** Two shelters that stand 40 m apart have a finger's room between them from here. On foot only shelters nearby show. */
 const SHELTERS_NEAREST_M = 130, WALK_SHELTERS_M = 350;
 /** Half the width and depth, in metres, of what an upright phone shows with pins that can be told apart. */
@@ -382,6 +382,8 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const stateOf = (id: PartId): State => parts.state(id), isOnish = (id: PartId): boolean => stateOf(id) === "on" || stateOf(id) === "loading";
   let fitted: Promise<ReadonlySet<string>> = Promise.resolve(new Set<string>());
   const BUILT = PARTS.flatMap(([id]) => (id === "weather" ? [] : [id]));
+  /** Made-up weather is only for this visit, so the choice from before is kept. */
+  const hadWeather = readChoices().has("weather");
   const weatherChip = createWeatherChip(), weather = createWeatherLayer({
     chip: weatherChip, fetchJson: (url) => fetchJson(url, WEATHER_WAIT_MS), search: location.search,
     onChange: (now) => { world.setWeather(now); view.relight(); showSettings(); },
@@ -414,7 +416,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     motionButton.hidden = !isAny;
     view.setMotion(isMoving && isAny);
   };
-  parts.watch(() => { void fit(); showSettings(); rememberParts(new Set(PARTS.flatMap(([id]) => (isOnish(id) ? [id] : [])))); });
+  parts.watch(() => { void fit(); showSettings(); rememberParts(new Set(PARTS.flatMap(([id]) => ((id === "weather" && weather.isTest ? hadWeather : isOnish(id)) ? [id] : [])))); });
   setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   need("tools").append(settings.gear, el("button", { type: "button", className: "round", ariaLabel: "מבט מהרחוב", title: "מבט מהרחוב", onclick: () => (tour.leave(), view.isWalking() ? view.leaveStreet() : view.toStreet(streetView(city, isTaken, view.focus()))) }, icon("walk")), el("button", { type: "button", className: "round", ariaLabel: "כל המפה", title: "כל המפה", onclick: view.overview }, icon("overview")), motionButton);
   document.body.append(settings.menu, miniMap.node);
@@ -441,7 +443,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   setMode("info");
   view.overview();
   // An address that asks for made-up weather shows it without a press.
-  switchAll(new Set<PartId>([...readChoices(), ...(new URLSearchParams(location.search).has("weather") ? ["weather" as const] : [])]), true);
+  switchAll(new Set<PartId>([...readChoices(), ...(weather.isTest ? ["weather" as const] : [])]), true);
 
   const addHills = (file: HillsFile): void => { world.addHills(file); view.refresh(); };
   const addArea = (area: City): void => {
