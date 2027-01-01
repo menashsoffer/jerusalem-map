@@ -1,5 +1,5 @@
 import type { Area } from "./areas";
-import { insidePage } from "./pageFiles";
+import { dataFile, insidePage } from "./pageFiles";
 import { parseStreet, type RawStreet, type StreetDetails } from "./streetData";
 import { parseTrees, type RawTrees, type TreeKind, type TreeMesh } from "./treeData";
 
@@ -160,7 +160,7 @@ export async function loadCity({ folder, bytes }: Area, treeMeshes: City["treeMe
   const load = async (name: string): Promise<unknown> => {
     const inside = insidePage(name);
     if (inside !== null) return inside;
-    const response = await fetch(`./data/${name}.json`);
+    const response = await fetch(dataFile(name));
     if (!response.ok || !response.body) throw new Error(`Could not load ${name}.json (${response.status})`);
     const reader = response.body.getReader();
     const chunks: Uint8Array<ArrayBuffer>[] = [];
