@@ -20,12 +20,12 @@ export interface SettingsMenu {
   close(): void;
 }
 
-interface Tools { onPart(id: PartId, isOn: boolean): void; onAll(isOn: boolean): void; onHour(hour: HourChoice): void }
+interface Tools { /** Goes below everything else. */ foot: HTMLElement | null; onPart(id: PartId, isOn: boolean): void; onAll(isOn: boolean): void; onHour(hour: HourChoice): void }
 
 const isOnish = (state: State): boolean => state === "on" || state === "loading";
 
 /** The gear and its menu, designed and written by Muse for this map: a switch for every part, all at once, and the hour. */
-export function createSettingsMenu({ onPart, onAll, onHour }: Tools): SettingsMenu {
+export function createSettingsMenu({ foot, onPart, onAll, onHour }: Tools): SettingsMenu {
   const states = new Map<PartId, State>(PARTS.map(([id]) => [id, "off"]));
   const isAllOn = (): boolean => PARTS.every(([id]) => isOnish(states.get(id) ?? "off"));
   const gear = el("button", { type: "button", className: "round gear", ariaLabel: "הגדרות", title: "הגדרות", ariaExpanded: "false", ariaHasPopup: "dialog" }, icon("gear"));
@@ -37,7 +37,7 @@ export function createSettingsMenu({ onPart, onAll, onHour }: Tools): SettingsMe
   });
   const hours = HOURS.map(([hour, name]) => ({ hour, button: el("button", { type: "button", onclick: () => onHour(hour) }, name) }));
   const hourBar = el("div", { className: "hours", role: "group", ariaLabel: "שעה" }, ...hours.map(({ button }) => button));
-  const menu = el("section", { id: "settings", role: "dialog", ariaLabel: "הגדרות", hidden: true }, all, el("div", {}, ...rows.map(({ row }) => row)), hourBar);
+  const menu = el("section", { id: "settings", role: "dialog", ariaLabel: "הגדרות", hidden: true }, all, el("div", {}, ...rows.map(({ row }) => row)), hourBar, foot);
   let closing = 0;
 
   const open = (): void => {
