@@ -5,6 +5,7 @@ import type { Terrain } from "../data/cityData";
 import { groundAt } from "../scene/terrain";
 import type { World } from "../scene/world";
 import type { WalkPad } from "../ui/walkPad";
+import { planArc, type Arc, type Pose } from "./arc";
 import { createPace } from "./pace";
 import type { StreetView } from "./streetView";
 import { createWalk } from "./walk";
@@ -71,10 +72,17 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   controls.zoomToCursor = true;
 
   const frameCallbacks: (() => void)[] = [];
-  let isMoving = false, pending = false, needsResize = false, lastDraw = 0, flight: { from: Vector3; to: Vector3; eyeFrom: Vector3; eyeTo: Vector3; start: number; arrive?: () => void } | null = null;
+  let isMoving = false, pending = false, needsResize = false, lastDraw = 0, flight: { from: Vector3; to: Vector3; eyeFrom: Vector3; eyeTo: Vector3; start: number; arc?: Arc; arrive?: () => void } | null = null;
   let lastFrame = 0, isSteady = false;
   const sharpest = Math.min(devicePixelRatio, 2), pace = createPace(STEADY_FRAME_MS, Math.min(1, 1 / sharpest));
 
+  /** Over the houses and not through them, from where the eye is to where it will be. `pitch`: where a walker will look, if not at `to`. */
+  const arcTo = (eyeTo: Vector3, to: Vector3, pitch?: number): Arc => {
+    const poseOf = (eye: Vector3, toward: Vector3): Pose => ({ x: eye.x, y: eye.y, z: eye.z, yaw: Math.atan2(toward.z, toward.x), pitch: Math.asin(MathUtils.clamp(toward.y, -1, 1)) });
+    const end = poseOf(eyeTo, to.clone().sub(eyeTo).normalize());
+    return planArc(poseOf(camera.position, camera.getWorldDirection(new Vector3())), pitch === undefined ? end : { ...end, pitch },
+      (x, z) => Math.max(groundAt(land.terrain, x, z), roofAt(x, z, 1) ?? -Infinity), calm.matches);
+  };
   const keepInCity = (): void => {
     const { target } = controls;
     const before = target.clone();
@@ -90,7 +98,10 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     }
     // The eye may look up between the houses from the street, but from above it always looks down.
     controls.maxPolarAngle = MathUtils.degToRad(MathUtils.lerp(97, 83, height()));
-    const near = MathUtils.clamp(camera.position.distanceTo(target) * 0.02, 0.35, 4);
+    fitNear();
+  };
+  const fitNear = (): void => {
+    const near = MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.02, 0.35, 4);
     if (Math.abs(near / camera.near - 1) > 0.2) {
       camera.near = near;
       camera.updateProjectionMatrix();
@@ -107,9 +118,16 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     // Resizing clears the picture, so it happens right before drawing.
     if (needsResize) resize();
     if (flight) {
-      const share = MathUtils.clamp((now - flight.start) / FLY_MS, 0, 1), eased = ease(share);
-      controls.target.lerpVectors(flight.from, flight.to, eased);
-      camera.position.lerpVectors(flight.eyeFrom, flight.eyeTo, eased);
+      const { arc } = flight, time = arc ? arc.seconds * 1000 : FLY_MS, share = time === 0 ? 1 : MathUtils.clamp((now - flight.start) / time, 0, 1), eased = ease(share);
+      if (arc && share < 1) {
+        const { x, y, z, yaw, pitch } = arc.at(share), away = MathUtils.lerp(flight.eyeFrom.distanceTo(flight.from), flight.eyeTo.distanceTo(flight.to), eased);
+        camera.position.set(x, y, z);
+        controls.target.set(x + Math.cos(yaw) * Math.cos(pitch) * away, y + Math.sin(pitch) * away, z + Math.sin(yaw) * Math.cos(pitch) * away);
+        camera.lookAt(controls.target);
+      } else {
+        controls.target.lerpVectors(flight.from, flight.to, eased);
+        camera.position.lerpVectors(flight.eyeFrom, flight.eyeTo, eased);
+      }
       if (share < 1) refresh();
       else {
         const { arrive } = flight;
@@ -120,6 +138,9 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     if (walk.isOn()) {
       if (walk.step(passed)) refresh();
       controls.target.copy(walk.ahead);
+    } else if (flight?.arc) {
+      // The way is planned. The limits that keep a hand from leading the eye astray would bend it.
+      fitNear();
     } else {
       if (controls.update()) refresh();
       keepInCity();
@@ -179,10 +200,11 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     return true;
   };
   const moveTo = (x: number, z: number, distance: number, direction: Vector3): void => {
+    const isTakeOff = isInStreet;
     setInStreet(false);
     const to = new Vector3(x, groundAt(land.terrain, x, z) + 6, z);
     const eyeTo = to.clone().addScaledVector(direction.normalize(), distance);
-    flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0) };
+    flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), ...(isTakeOff ? { arc: arcTo(eyeTo, to) } : {}) };
     refresh();
   };
 
@@ -206,7 +228,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     setMotion: (next) => { isMoving = next; refresh(); },
     toStreet: ({ eye, target, pitch }) => {
       const to = new Vector3(target.x, groundAt(land.terrain, target.x, target.z) + 2.4, target.z), eyeTo = new Vector3(eye.x, groundAt(land.terrain, eye.x, eye.z) + EYE_LEVEL_M, eye.z);
-      flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0) };
+      flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), arc: arcTo(eyeTo, to, pitch ?? 0) };
       flight.arrive = () => {
         camera.near = 0.3;
         camera.updateProjectionMatrix();
