@@ -95,7 +95,8 @@ function farCrown({ middle, wide, tall }: Crown, detail: 0 | 1): BufferGeometry 
     const bump = bumps.get(key) ?? 0.74 + random() * 0.28;
     bumps.set(key, bump);
     position.setXYZ(i, x * wide * bump, middle.y + y * tall * bump, z * wide * bump);
-    const shade = (0.42 + 0.3 * (y * 0.5 + 0.5)) * (0.9 + (bump - 0.82));
+    // As dark as the leafy crowns nearer by, which are dark inside.
+    const shade = (0.29 + 0.2 * (y * 0.5 + 0.5)) * (0.9 + (bump - 0.82));
     colour.push(shade, shade, shade);
   }
   geometry.computeVertexNormals();
