@@ -11,19 +11,23 @@ export interface Moment {
   from: readonly [azimuth: number, height: number];
   /** Strength of the direct light beside the one of the mix. 0 between the last sun and the first moonlight. */
   direct: number;
+  /** The sun or the moon as the sky shows it, and how clearly, 0 to 1. The sun sinks below the horizon here, while the light above never comes from below. */
+  disc: { from: readonly [azimuth: number, height: number]; share: number };
   /** Hour in Jerusalem, 0 to 24. Decides how many windows are lit. */
   clock: number;
 }
 
 const MOON = [150, 52] as const;
 const FIXED: Readonly<Record<Hour, Moment>> = {
-  day: { mix: { day: 1, sunset: 0, night: 0 }, from: [218, 44], direct: 1, clock: 13 },
-  sunset: { mix: { day: 0, sunset: 1, night: 0 }, from: [262, 11], direct: 1, clock: 18 },
+  day: { mix: { day: 1, sunset: 0, night: 0 }, from: [218, 44], direct: 1, disc: { from: [218, 44], share: 1 }, clock: 13 },
+  sunset: { mix: { day: 0, sunset: 1, night: 0 }, from: [262, 11], direct: 1, disc: { from: [262, 11], share: 1 }, clock: 18 },
   // The hour at which most windows are lit.
-  night: { mix: { day: 0, sunset: 0, night: 1 }, from: MOON, direct: 1, clock: 20 },
+  night: { mix: { day: 0, sunset: 0, night: 1 }, from: MOON, direct: 1, disc: { from: MOON, share: 1 }, clock: 20 },
 };
 /** A lower sun would only draw shadows longer than the map. */
 const LOWEST_SUN = 4;
+/** The sun this far below the horizon leaves no glow in the sky. From here on the moon may show. */
+const DUSK = -8;
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const ramp = (from: number, to: number, value: number): number => Math.min(1, Math.max(0, (value - from) / (to - from)));
 
@@ -31,10 +35,11 @@ export function momentOf(choice: HourChoice, now: number): Moment {
   if (choice !== "now") return FIXED[choice];
   const { azimuth, height, day, sunset, night } = sunAt(now), [hours, minutes] = clock.format(now).split(":").map(Number);
   // The sun fades out while it sets. Only then does the moonlight come, from its own side, so that no shadow jumps.
-  const isSun = height > -1;
+  const isSun = height > -1, moon = ramp(DUSK, -14, height);
   return {
     mix: { day, sunset, night }, clock: hours + minutes / 60,
     from: isSun ? [azimuth, Math.max(height, LOWEST_SUN)] : MOON,
-    direct: isSun ? ramp(-1, 5, height) : ramp(-8, -14, height),
+    direct: isSun ? ramp(-1, 5, height) : moon,
+    disc: height > DUSK ? { from: [azimuth, height], share: ramp(DUSK, -2, height) } : { from: MOON, share: moon },
   };
 }

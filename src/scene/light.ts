@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, Fog, HemisphereLight, PMREMGenerator, Scene, Vector3, type Texture, type WebGLRenderer } from "three";
+import { Color, DirectionalLight, Fog, HemisphereLight, PMREMGenerator, Scene, Vector3, type Texture, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { HAZE, useHaze } from "./haze";
 import type { Hour, Moment } from "./moment";
 import { createSky, type SkyLook } from "./sky";
@@ -44,6 +44,11 @@ export function moodOf({ mix }: Moment): Record<Colours | "haze", string> & Reco
   };
 }
 
+function pointTo(direction: Vector3, [azimuth, height]: readonly [number, number]): void {
+  const a = (azimuth * Math.PI) / 180, h = (height * Math.PI) / 180;
+  direction.set(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h));
+}
+
 const LARGEST_SHADOW_M = 620;
 const SMALLEST_SHADOW_M = 75;
 const SUN_AWAY_M = 1100;
@@ -72,34 +77,35 @@ export function createLight(scene: Scene, renderer: WebGLRenderer, shadowSize: n
   const fog = new Fog("#ffffff", 0, 1);
   scene.fog = fog;
   scene.add(sun, sun.target, fill, sky.mesh);
-  const toSun = new Vector3();
+  const toSun = new Vector3(), toDisc = new Vector3();
 
   // Glass, cars and wet-looking stone mirror this small picture of the same sky.
-  const mirrors = new Map<string, Texture>();
-  const mirrorFor = (look: SkyLook, { mix, from }: Moment): Texture => {
+  const mirrors = new Map<string, WebGLRenderTarget>();
+  const mirrorFor = (look: SkyLook, { mix, disc }: Moment): Texture => {
     // In steps, because the real light changes a little every minute.
-    const key = [...HOURS.map((hour) => Math.round(mix[hour] * 10)), Math.round(from[0] / 20)].join(), known = mirrors.get(key);
-    if (known) return known;
-    for (const [old, texture] of mirrors) if (mirrors.size >= MIRRORS) { texture.dispose(); mirrors.delete(old); }
+    const key = [...HOURS.map((hour) => Math.round(mix[hour] * 10)), Math.round(disc.from[0] / 20), Math.round(disc.share * 4)].join(), known = mirrors.get(key);
+    if (known) return known.texture;
+    for (const [old, mirror] of mirrors) if (mirrors.size >= MIRRORS) { mirror.dispose(); mirrors.delete(old); }
     const room = new Scene(), copy = createSky(100), generator = new PMREMGenerator(renderer);
-    copy.show(look, toSun);
+    copy.show(look, toDisc, disc.share);
     room.add(copy.mesh);
-    const { texture } = generator.fromScene(room, 0.02, 1, 200);
+    const mirror = generator.fromScene(room, 0.02, 1, 200);
     generator.dispose();
-    mirrors.set(key, texture);
-    return texture;
+    mirrors.set(key, mirror);
+    return mirror.texture;
   };
 
   return {
     show: (moment) => {
-      const mood = moodOf(moment), azimuth = (moment.from[0] * Math.PI) / 180, height = (moment.from[1] * Math.PI) / 180;
-      toSun.set(Math.sin(azimuth) * Math.cos(height), Math.sin(height), -Math.cos(azimuth) * Math.cos(height));
+      const mood = moodOf(moment);
+      pointTo(toSun, moment.from);
+      pointTo(toDisc, moment.disc.from);
       sun.color.set(mood.sunColour);
       sun.intensity = mood.sunPower * moment.direct;
       fill.color.set(mood.skyLight);
       fill.groundColor.set(mood.groundLight);
       fill.intensity = mood.ambient;
-      sky.show(mood, toSun);
+      sky.show(mood, toDisc, moment.disc.share);
       scene.environment = mirrorFor(mood, moment);
       scene.environmentIntensity = mood.mirror;
       fog.color.set(mood.haze);

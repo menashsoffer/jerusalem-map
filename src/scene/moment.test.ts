@@ -37,6 +37,23 @@ describe("the light of a moment", () => {
     }
   });
 
+  it("lets the sun sink and the moon rise in the sky without a jump", () => {
+    for (const day of ["2026-12-31", "2027-06-21"]) {
+      let last = momentOf("now", Date.parse(`${day}T00:00Z`));
+      for (let minute = 1; minute < 1440; minute++) {
+        const next = momentOf("now", Date.parse(`${day}T00:00Z`) + minute * 60_000);
+        // Azimuth runs fast when the sun is high, so only its place near the horizon counts.
+        const turned = Math.abs(next.disc.from[1] - last.disc.from[1]) > 2;
+        if (turned) expect(Math.max(last.disc.share, next.disc.share)).toBeLessThan(0.06);
+        expect(Math.abs(next.disc.share - last.disc.share)).toBeLessThan(0.06);
+        last = next;
+      }
+    }
+    // Ten minutes after sunset the glow is still in the west.
+    expect(at("2026-12-31T14:55Z").disc.from[0]).toBeGreaterThan(235);
+    expect(at("2026-12-31T14:55Z").disc.share).toBeGreaterThan(0.5);
+  });
+
   it("keeps the three lights that were painted by hand as they are", () => {
     const day = moodOf(momentOf("day", 0));
     expect([day.sunColour, day.zenith, day.sunPower, day.exposure, day.night, day.haze]).toEqual(["#fff1d9", "#3377c8", 3.9, 0.78, 0, HAZE.day.colour]);

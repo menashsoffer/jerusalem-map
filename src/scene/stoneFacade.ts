@@ -30,17 +30,19 @@ const SIGN_GLOW = 0.6;
 /** Most windows are lit at this hour, and the painted pictures show that hour. */
 const FULL_HOUR = 20;
 
-/** Each window of each house goes dark at its own time. Call after everything else that changes the shader. */
+/** Each window of each house goes dark at its own time. The walls carry the number of their house in the attribute "house". Call after everything else that changes the shader. */
 function keepHours(material: MeshStandardMaterial, clock: { value: number }): void {
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     shader.uniforms.clock = clock;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float house; flat varying float vHouse;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvHouse = house;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nuniform float clock;\n${WINDOW_GLSL}`)
+      .replace("#include <common>", `#include <common>\nuniform float clock; flat varying float vHouse;\n${WINDOW_GLSL}`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        // The colour of the wall stands for the house, so that two houses in a row do not go dark in the same pattern.
-        vec3 pane = vec3(floor(vEmissiveMapUv * vec2(${BAYS}.0, ${STOREYS}.0)), dot(floor(vColor.rgb * 255.0 + 0.5), vec3(1.0, 7.0, 31.0)));
+        vec3 pane = vec3(floor(vEmissiveMapUv * vec2(${BAYS}.0, ${STOREYS}.0)), vHouse);
         pane = fract(pane * 0.1031); pane += dot(pane, pane.zyx + 31.32);
         totalEmissiveRadiance *= litWindow(fract((pane.x + pane.y) * pane.z) * ${litShare("home", FULL_HOUR).toFixed(4)}, 0.0, clock);`);
   };

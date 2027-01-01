@@ -1,4 +1,4 @@
-import { Group, Mesh, type BufferAttribute, type Intersection, type Material, type Object3D, type Raycaster } from "three";
+import { BufferAttribute, Group, Mesh, type Intersection, type Material, type Object3D, type Raycaster } from "three";
 import type { Building } from "../data/cityData";
 import { addBuilding, Sheet, ShopSheet, type BuildingSheets } from "./buildingMesh";
 import type { GroundFloor } from "./groundFloor";
@@ -38,6 +38,8 @@ function buildParts(buildings: readonly Building[], groundFloor: GroundFloor, fa
     if (sheet.isEmpty) return [];
     const mesh = new Mesh(sheet.toGeometry(), material);
     mesh.castShadow = mesh.receiveShadow = true;
+    // So that the windows of each house go dark in an order of their own.
+    if (facades.walls.some((wall) => wall === material)) mesh.geometry.setAttribute("house", new BufferAttribute(Float32Array.from(sheet.owner), 1));
     return [{ mesh, material, shade: Float32Array.from(sheet.shade), owner: Uint32Array.from(sheet.owner) }];
   };
   return [...[...blocks.values()].flatMap((block) => block.flatMap((sheet, number) => partOf(sheet, materials[number]))), ...partOf(signs, facades.signs), ...partOf(shopfront, facades.shopfront)];
