@@ -57,8 +57,8 @@ const REACH_SHARE = [0.35, 0.65, 1] as const;
 /** Steps of traffic played before cars and people are shown, so that the streets start out busy. A few at a time, so that the picture does not stop. */
 const WARM_UP_STEPS = 40, WARM_UP_AT_ONCE = 5;
 const STALE_TURN = Math.cos((14 * Math.PI) / 180);
-/** Small things are chosen for a picture this much wider than the real one. So they are chosen again only after the eye has turned or moved by a part of that. */
-const WIDER = 0.84, TURN = Math.cos((2.5 * Math.PI) / 180), STEP_M = 1.1, STEP_SHARE = 0.03;
+/** Small things are chosen again after the eye has turned this far or moved this far, by itself or as a share of the distance it looks at. */
+const TURN = (2.5 * Math.PI) / 180, STEP_M = 1.1, STEP_SHARE = 0.03;
 /** How far the eye may be from an area to have it near or standing. Leaving takes `SLACK_M` more, so that nobody flickers on a border. */
 const NEAR_M = { high: 700, low: 350 }, STANDING_M = { high: 4000, low: 2600 }, SLACK_M = 250;
 /** Cars and people of an area move while the view is at most this far from it. */
@@ -170,7 +170,10 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
   };
 
   const looking = new Vector3(), seenLooking = new Vector3(), seenTarget = new Vector3();
-  const inView = createInView(), picture = new Matrix4(), widen = new Matrix4(), chosenLooking = new Vector3(), chosenFrom = new Vector3();
+  const inView = createInView(), picture = new Matrix4(), chosenShape = new Matrix4(), chosenLooking = new Vector3(), chosenFrom = new Vector3();
+  const isChosenAgain = (distance: number): boolean => chosenLooking.dot(looking) < Math.cos(TURN) || chosenFrom.distanceTo(camera.position) > Math.max(STEP_M, distance * STEP_SHARE)
+    // Turning a phone or making the window wider shows more.
+    || [0, 5, 8, 9].some((i) => chosenShape.elements[i] !== camera.projectionMatrix.elements[i]);
   let seenDistance = 0, reachShare = 1;
   return {
     scene, camera, renderer, plan,
@@ -236,12 +239,14 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
         seenTarget.copy(target);
         seenLooking.copy(looking);
         chosenLooking.set(0, 0, 0);
-      } else if (chosenLooking.dot(looking) < TURN || chosenFrom.distanceTo(camera.position) > Math.max(STEP_M, distance * STEP_SHARE)) {
+      } else if (isChosenAgain(distance)) {
         // The shadows are painted, so now only what is in the picture counts.
+        const { elements } = camera.projectionMatrix;
         chosenLooking.copy(looking);
         chosenFrom.copy(camera.position);
-        picture.multiplyMatrices(widen.makeScale(WIDER, WIDER, 1).multiply(camera.projectionMatrix), camera.matrixWorldInverse);
-        inView.set(picture.elements, camera.position, (renderer.domElement.height / 2) * camera.projectionMatrix.elements[5]);
+        chosenShape.copy(camera.projectionMatrix);
+        picture.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        inView.set(picture.elements, camera.position, (renderer.domElement.height / 2) * elements[5], Math.max(STEP_M, distance * STEP_SHARE), TURN);
         for (const district of districts) district.look(camera.position, looking, reachShare, inView);
       }
       light.centre(camera.position);

@@ -57,7 +57,7 @@ export const pack = (blocks: readonly Block[]): string => {
 export const unpack = (text: string): Block[] => {
   const bytes = unb64(text), count = u16(bytes, 0), lens: number[][] = [], blocks: Block[] = [];
   let at = 2, xzCount = 0, indexCount = 0;
-  for (let i = 0; i < count; i++) { lens.push([u16(bytes, at), u16(bytes, at + 2)]); xzCount += lens[i][0]; indexCount += lens[i][1]; at += 4; }
+  for (let i = 0; i < count; i++) { lens.push([u16(bytes, at), u16(bytes, at + 2)]); if (lens[i][0] % 2 || lens[i][1] % 3) throw new Error("A street block ends in the middle of a corner"); xzCount += lens[i][0]; indexCount += lens[i][1]; at += 4; }
   if (at + (xzCount + indexCount) * 2 !== bytes.length) throw new Error("Packed street data has another length than it says");
   const xzPlane = plane(bytes, at, xzCount, [], false), indexPlane = plane(bytes, at + xzCount * 2, indexCount, [], false);
   let xzAt = 0, indexAt = 0;

@@ -39,6 +39,31 @@ describe("what is drawn of the small things", () => {
   });
 });
 
+describe("the way to the next choice", () => {
+  it("brings nothing into the picture that was not chosen, on a phone and on a wide screen", () => {
+    const turn = (2.5 * Math.PI) / 180, step = 1.1, hidden = new Vector3();
+    for (const aspect of [0.46, 2.1]) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      for (let i = 0; i < 3000; i++) {
+        const way = random() * 6.28, up = (random() - 0.5) * 0.8, eye = new Vector3(0, 2, 0), at = new Vector3(Math.cos(way), up, Math.sin(way)).multiplyScalar(50).add(eye);
+        lookFrom([eye.x, eye.y, eye.z], [at.x, at.y, at.z]);
+        seen.set(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, camera.position, 450 * camera.projectionMatrix.elements[5], step, turn);
+        const thing = new Vector3((random() - 0.5) * 160, random() * 12, (random() - 0.5) * 160), isChosen = thing.distanceTo(eye) < 10 || seen.sees(thing.x, thing.y, thing.z, 0.5);
+        // The worst that can happen before the next choice: one step to any side and a turn to any side.
+        const aside = new Vector3(random() - 0.5, 0, random() - 0.5).normalize().multiplyScalar(step * 0.99);
+        camera.position.add(aside);
+        camera.rotateOnWorldAxis(new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), turn * 0.99);
+        camera.updateMatrixWorld();
+        hidden.copy(thing).project(camera);
+        if (!isChosen) expect(Math.abs(hidden.x) < 1 && Math.abs(hidden.y) < 1 && hidden.z < 1).toBe(false);
+      }
+    }
+    camera.aspect = 1.8;
+    camera.updateProjectionMatrix();
+  });
+});
+
 describe("a model", () => {
   it("shares the corners of its triangles and keeps its shape", () => {
     const look = { colour: "#808080" }, geometry = new Model().box(0, 0, 0, 2, 1, 1, look).pole(3, 0, 0, 2, 0.1, 0.1, look, 8).build();
