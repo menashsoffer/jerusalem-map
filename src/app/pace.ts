@@ -14,7 +14,7 @@ export interface Pace {
 export const createPace = (targetMs: number, lowest = 0.5): Pace => {
   let scale = 1;
   let detail: 0 | 1 | 2 = 2;
-  let slow = 0, fast = 0, lastChange = -1e12, raisedAt = -1e12, holdUntil = 0, cap = 1;
+  let slow = 0, fast = 0, lastChange = -1e12, raisedAt = -1e12, holdUntil = 0;
 
   return {
     get scale() { return scale; },
@@ -30,7 +30,7 @@ export const createPace = (targetMs: number, lowest = 0.5): Pace => {
       if (slow >= 10) {
         slow = 0;
         // A raise that did not hold: stay down for a few minutes.
-        if (now - raisedAt < 8000) { cap = scale; holdUntil = now + 180000; }
+        if (now - raisedAt < 8000) holdUntil = now + 180000;
         if (scale > lowest) { scale = Math.max(lowest, Math.round((scale - 0.1) * 10) / 10); lastChange = now; return true; }
         if (detail > 0) { detail = (detail - 1) as 0 | 1; lastChange = now; return true; }
         return false;
@@ -39,7 +39,7 @@ export const createPace = (targetMs: number, lowest = 0.5): Pace => {
       if (fast >= 90 && now >= holdUntil) {
         fast = 0;
         if (detail < 2) { detail = (detail + 1) as 1 | 2; raisedAt = now; lastChange = now; return true; }
-        if (scale < Math.min(1, cap) - 0.001) { scale = Math.min(1, Math.round((scale + 0.1) * 10) / 10); raisedAt = now; lastChange = now; return true; }
+        if (scale < 1) { scale = Math.min(1, Math.round((scale + 0.1) * 10) / 10); raisedAt = now; lastChange = now; return true; }
       }
       return false;
     },

@@ -44,6 +44,17 @@ describe("the pace of a device", () => {
     expect(run(other, (scale) => (scale > 0.75 ? 45 : 25), 170, settled.now).changes).toBeLessThanOrEqual(4);
   });
 
+  it("is as sharp as ever some minutes after a heavy moment, whenever that came", () => {
+    for (let pause = 1; pause <= 25; pause++) {
+      const pace = createPace(34);
+      let { now } = run(pace, () => 60, 20);
+      ({ now } = run(pace, () => 16.7, pause, now));
+      ({ now } = run(pace, () => 60, 3, now));
+      run(pace, () => 16.7, 300, now);
+      expect([pause, pace.scale, pace.detail]).toEqual([pause, 1, 2]);
+    }
+  });
+
   it("does not count pictures that build a new part of the city", () => {
     const pace = createPace(34);
     for (let i = 0; i < 200; i++) expect(pace.frame(120, i * 120, true)).toBe(false);

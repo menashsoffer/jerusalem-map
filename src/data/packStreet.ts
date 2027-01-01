@@ -55,15 +55,15 @@ export const pack = (blocks: readonly Block[]): string => {
 };
 
 export const unpack = (text: string): Block[] => {
-  if (!text) return [];
   const bytes = unb64(text), count = u16(bytes, 0), lens: number[][] = [], blocks: Block[] = [];
   let at = 2, xzCount = 0, indexCount = 0;
   for (let i = 0; i < count; i++) { lens.push([u16(bytes, at), u16(bytes, at + 2)]); xzCount += lens[i][0]; indexCount += lens[i][1]; at += 4; }
-  if (at + (xzCount + indexCount) * 2 > bytes.length) throw new Error("Packed street data ends too soon");
+  if (at + (xzCount + indexCount) * 2 !== bytes.length) throw new Error("Packed street data has another length than it says");
   const xzPlane = plane(bytes, at, xzCount, [], false), indexPlane = plane(bytes, at + xzCount * 2, indexCount, [], false);
   let xzAt = 0, indexAt = 0;
   for (const [xzLen, indexLen] of lens) {
     blocks.push({ xz: Int16Array.from(undeltas(xzPlane.slice(xzAt, xzAt + xzLen), 2, true)), index: Uint16Array.from(undeltas(indexPlane.slice(indexAt, indexAt + indexLen), 1, false)) });
+    if (blocks[blocks.length - 1].index.some((corner) => corner * 2 >= xzLen)) throw new Error("A street triangle points at a corner that is not there");
     xzAt += xzLen; indexAt += indexLen;
   }
   return blocks;

@@ -38,15 +38,16 @@ const EYE_LEVEL_M = 1.9;
 const BODY_M = 0.55;
 /** From here up the city is seen as a whole and traffic stands still. */
 const LIVE_BELOW_M = 750;
-const PHONE_FRAME_MS = 32;
+const isPhone = matchMedia("(max-width: 820px), (pointer: coarse)").matches;
+/** Two pictures of a 72 Hz screen still fit in. */
+const PHONE_FRAME_MS = 27;
 const TAP_SLOP_PX = 8;
 /** About 30 pictures a second. Below 25 the map gives up sharpness and far details. */
-const STEADY_FRAME_MS = 34;
+const STEADY_FRAME_MS = isPhone ? 36 : 34;
 /** Match the layout in styles.css. */
 const PHONE_WIDTH_PX = 820;
 const PANEL_WIDTH_PX = 386;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const isPhone = matchMedia("(max-width: 820px), (pointer: coarse)").matches;
 
 const ease = (share: number): number => (share < 0.5 ? 4 * share ** 3 : 1 - (-2 * share + 2) ** 3 / 2);
 
@@ -96,7 +97,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   const isLive = (): boolean => isMoving && camera.position.distanceTo(controls.target) < LIVE_BELOW_M;
   const draw = (now: number): void => {
     pending = false;
-    if (isPhone && now - lastDraw < PHONE_FRAME_MS - 4 && !flight) { refresh(); return; }
+    if (isPhone && now - lastDraw < PHONE_FRAME_MS && !flight) { refresh(); return; }
     const passed = Math.min(0.1, (now - lastDraw) / 1000), seconds = isLive() ? passed : 0;
     lastDraw = now;
     // Resizing clears the picture, so it happens right before drawing.
