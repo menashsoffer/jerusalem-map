@@ -17,6 +17,7 @@ import { LANDMARKS, type LandmarkName } from "../landmarks/facts";
 import type { Extent } from "../scene/surroundings";
 import { groundAt, groundRect, terrainGeometry } from "../scene/terrain";
 import type { Extras } from "../scene/district";
+import { findTops } from "../scene/tops";
 import { createWorld } from "../scene/world";
 import { createMiniMap } from "../ui/miniMap";
 import { AREA_LOOK, areaSwitch, NO_NUMBER } from "../ui/areaCard";
@@ -48,6 +49,7 @@ import { createParts, type State } from "./parts";
 import { createShelterLayer, densest } from "./shelterLayer";
 import { planSurvey, suggestStops, surveyStart, type Survey } from "./survey";
 import { standNear, streetView } from "./streetView";
+import { createFlyPad } from "../ui/flyPad";
 import { createWalkPad } from "../ui/walkPad";
 import { createView, WALK_EDGE_M } from "./view";
 
@@ -99,9 +101,20 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   // Outlines that went into a landmark, such as the one in the opening of the New Gate, must not stop anyone.
   const { plan } = world, findRoofs = (): ReturnType<typeof createRoofFinder> => createRoofFinder(city.buildings.filter((_, index) => !plan.open.has(index)));
   let roofAt = findRoofs();
-  const land = { get terrain() { return city.terrain; }, grounds: [groundRect(city.terrain)] };
+  /** What the landmarks reach up to. Looked up when somebody flies, and again when more of them stand. */
+  let tops: { count: number; at: ReturnType<typeof findTops> } | null = null;
+  const topAt = (x: number, z: number): number | null => {
+    const things = world.landmarks();
+    if (tops?.count !== things.length) tops = { count: things.length, at: findTops(things) };
+    const roof = roofAt(x, z), top = tops.at(x, z);
+    return roof === null ? top : Math.max(roof, top ?? roof);
+  };
+  const land = { get terrain() { return city.terrain; }, grounds: [groundRect(city.terrain)], topAt };
   const isTaken = (x: number, z: number, margin?: number): boolean => roofAt(x, z, margin) !== null || plan.isStone(x, z, margin);
-  const view = createView(world, land, (x, z, margin) => roofAt(x, z, margin), (x, z, margin) => plan.isStone(x, z, margin), stage, createWalkPad(isPhone, () => view.leaveStreet()));
+  const view = createView(world, land, (x, z, margin) => roofAt(x, z, margin), (x, z, margin) => plan.isStone(x, z, margin), stage, {
+    walk: createWalkPad(isPhone, () => view.leaveStreet()),
+    fly: createFlyPad(isPhone, { exit: () => view.leaveAir(), refresh: () => view.refresh(), land: () => { const { x, z } = world.camera.position; view.toStreet(streetView(city, isTaken, keepInside(land.grounds, x, z, WALK_EDGE_M), PRESSED_M)); } }),
+  });
   const labels = createLabels(stage, isPhone ? 9 : 18);
   const miniMap = createMiniMap(({ x, z }) => {
     tour.leave();
@@ -299,7 +312,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
 
   const showStreet = (raycaster: Raycaster): boolean => {
     const point = raycaster.intersectObject(tapGround)[0]?.point;
-    if (mode !== "services" || !services.cleaning || !point || view.isWalking()) return false;
+    if (mode !== "services" || !services.cleaning || !point || view.isWalking() || view.isFlying()) return false;
     let best = -1, distance = STREET_TAP_M;
     city.lines.forEach((line, i) => {
       const away = demo.cleaning[i] ? distanceToLine(line.line, point.x, point.z) : Infinity;
@@ -389,7 +402,8 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     select(index);
   });
   view.onFrame(() => {
-    miniMap.show(view.gaze());
+    const gaze = view.gaze(), { x, z } = world.camera.position;
+    miniMap.show(view.isFlying() ? { ...gaze, x, z } : gaze);
     busLayer.follow(view.isWalking());
     shelters.place(world.camera, mode === "services" && !tour.isOpen(), view.isWalking() ? WALK_SHELTERS_M : Infinity);
     labels.place(world.camera, view.isWalking() ? WALK_NAMES_M : Infinity, !tour.isOpen());
@@ -473,7 +487,12 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   };
   parts.watch(() => { void fit(); showSettings(); rememberParts(new Set(PARTS.flatMap(([id]) => ((id === "weather" && weather.isTest ? hadWeather : isOnish(id)) ? [id] : [])))); });
   setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-  need("tools").append(settings.gear, el("button", { type: "button", className: "round", ariaLabel: "מבט מהרחוב", title: "מבט מהרחוב", onclick: () => (tour.leave(), view.isWalking() ? view.leaveStreet() : view.toStreet(streetView(city, isTaken, view.focus()))) }, icon("walk")), el("button", { type: "button", className: "round", ariaLabel: "כל המפה", title: "כל המפה", onclick: view.overview }, icon("overview")), motionButton);
+  need("tools").append(settings.gear, el("button", { type: "button", className: "round", ariaLabel: "מבט מהרחוב", title: "מבט מהרחוב", onclick: () => (tour.leave(), view.isWalking() ? view.leaveStreet() : view.toStreet(streetView(city, isTaken, view.focus()))) }, icon("walk")), el("button", { type: "button", className: "round", ariaLabel: "טיסה מעל העיר", title: "טיסה מעל העיר", onclick: (event) => {
+    tour.leave();
+    // Or the key that climbs would press this button again.
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
+    if (view.isFlying()) view.leaveAir(); else view.toAir();
+  } }, icon("fly")), el("button", { type: "button", className: "round", ariaLabel: "כל המפה", title: "כל המפה", onclick: view.overview }, icon("overview")), motionButton);
   document.body.append(settings.menu, miniMap.node, photo.node);
   need("tools").append(weatherChip.node);
 

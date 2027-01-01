@@ -4,8 +4,11 @@ import { EDGE_M, keepInside, type Rect } from "../data/areas";
 import type { Terrain } from "../data/cityData";
 import { groundAt } from "../scene/terrain";
 import type { World } from "../scene/world";
+import type { FlyPad } from "../ui/flyPad";
 import type { WalkPad } from "../ui/walkPad";
+import { createFlying } from "./air";
 import { planArc, type Arc, type Pose } from "./arc";
+import { MIN_ABOVE_M } from "./glide";
 import { createPace } from "./pace";
 import { createRide, type Moving, type Ride } from "./ride";
 import type { StreetView } from "./streetView";
@@ -25,6 +28,11 @@ export interface View {
   toStreet(view: StreetView): void;
   /** Rises from the street to the map above it. */
   leaveStreet(): void;
+  /** Flies over the roofs from here on, led by the hand. */
+  toAir(): void;
+  /** Back from the flight to the map below it. */
+  leaveAir(): void;
+  isFlying(): boolean;
   /** Goes along behind something that drives, until a hand takes the map, `endRide` is called or `where` has had no answer for some seconds. */
   ride(where: () => { x: number; z: number; turn: number } | null, onEnd: () => void): void;
   endRide(): void;
@@ -60,6 +68,10 @@ const RIDE_BESIDE_M = 0.2;
 const RIDE_AHEAD_M = 90;
 /** Below about 28 pictures a second (23 on a phone) the map gives up sharpness and then far details. */
 const STEADY_FRAME_MS = isPhone ? 36 : 30;
+/** Where a flight begins: this high, looking down this steeply. Lower eyes than `AIR_FROM_M` fly on from where they are. */
+const AIR_M = 130, AIR_TILT = 0.4, AIR_FROM_M = 260, AIR_OVER_ROOF_M = 12;
+/** From the street it goes up to here. */
+const AIR_LOW_M = 70;
 /** Match the layout in styles.css. */
 const PHONE_WIDTH_PX = 820;
 const PANEL_WIDTH_PX = 386;
@@ -68,12 +80,18 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const ease = (share: number): number => (share < 0.5 ? 4 * share ** 3 : 1 - (-2 * share + 2) ** 3 / 2);
 
 /** What the view asks about the map. It grows while areas are added. */
-export interface Land { terrain: Terrain; grounds: readonly Rect[] }
+export interface Land {
+  terrain: Terrain;
+  grounds: readonly Rect[];
+  /** The highest thing that stands here, with the towers of the landmarks. */
+  topAt(x: number, z: number): number | null;
+}
+export interface Pads { walk: WalkPad; fly: FlyPad }
 
 /** Metres from the edge of the map to the middle of the picture, and to a walker. */
 export const WALK_EDGE_M = 60;
 
-export function createView(world: World, land: Land, roofAt: (x: number, z: number, margin?: number) => number | null, isStone: (x: number, z: number, margin?: number) => boolean, stage: HTMLElement, pad: WalkPad): View {
+export function createView(world: World, land: Land, roofAt: (x: number, z: number, margin?: number) => number | null, isStone: (x: number, z: number, margin?: number) => boolean, stage: HTMLElement, pads: Pads): View {
   const { camera, renderer, scene } = world;
   const controls = new MapControls(camera, renderer.domElement);
   controls.enableDamping = !calm.matches;
@@ -89,12 +107,14 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   let riding: { ride: Ride; where: Parameters<View["ride"]>[0]; onEnd: () => void; arc: Arc; first: Pose; seconds: number } | null = null;
   const sharpest = Math.min(devicePixelRatio, 2), pace = createPace(STEADY_FRAME_MS, Math.min(1, 1 / sharpest));
 
+  /** From then on the towers of the landmarks are known. Looking them up takes too long for a first step into the street. */
+  let hasFlown = false;
   /** Over the houses and not through them, from where the eye is to where it will be. `pitch`: where a walker will look, if not at `to`. */
   const arcTo = (eyeTo: Vector3, to: Vector3, pitch?: number): Arc => {
     const poseOf = (eye: Vector3, toward: Vector3): Pose => ({ x: eye.x, y: eye.y, z: eye.z, yaw: Math.atan2(toward.z, toward.x), pitch: Math.asin(MathUtils.clamp(toward.y, -1, 1)) });
     const end = poseOf(eyeTo, to.clone().sub(eyeTo).normalize());
     return planArc(poseOf(camera.position, camera.getWorldDirection(new Vector3())), pitch === undefined ? end : { ...end, pitch },
-      (x, z) => Math.max(groundAt(land.terrain, x, z), roofAt(x, z, 1) ?? -Infinity), calm.matches);
+      (x, z) => Math.max(groundAt(land.terrain, x, z), roofAt(x, z, 1) ?? -Infinity, hasFlown ? land.topAt(x, z) ?? -Infinity : -Infinity), calm.matches);
   };
   const keepInCity = (): void => {
     const { target } = controls;
@@ -152,6 +172,10 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     if (walk.isOn()) {
       if (walk.step(passed)) refresh();
       controls.target.copy(walk.ahead);
+    } else if (flying.isOn()) {
+      if (flying.step(passed)) refresh();
+      controls.target.copy(flying.ahead);
+      fitLimits();
     } else if (riding) {
       fitLimits();
     } else if (flight?.arc) {
@@ -186,7 +210,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   };
   /** Moves the centre of the picture into the part that the panel leaves open. */
   const shiftOf = (width: number, height: number): { x: number; y: number } => {
-    const isNarrow = width <= PHONE_WIDTH_PX, share = isInStreet ? 0 : 1;
+    const isNarrow = width <= PHONE_WIDTH_PX, share = place === "map" ? 1 : 0;
     return { x: isNarrow ? 0 : (share * PANEL_WIDTH_PX) / 2, y: isNarrow ? share * height * 0.19 : 0 };
   };
   const resize = (): void => {
@@ -203,17 +227,23 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     const inside = keepInside(land.grounds, x, z, WALK_EDGE_M);
     return inside.x !== x || inside.z !== z;
   };
-  const walk = createWalk(camera, renderer.domElement, pad, {
+  const walk = createWalk(camera, renderer.domElement, pads.walk, {
     groundAt: (x, z) => groundAt(land.terrain, x, z),
     isWall: (x, z) => roofAt(x, z, BODY_M) !== null || isStone(x, z, BODY_M) || isOutside(x, z),
   }, () => refresh());
-  let isInStreet = false;
-  const setInStreet = (next: boolean): void => {
-    if (next === isInStreet) return;
-    isInStreet = next;
-    if (!next) walk.stop();
-    controls.enabled = !next;
-    pad.show(next);
+  const flying = createFlying(camera, renderer.domElement, pads.fly, {
+    groundAt: (x, z) => groundAt(land.terrain, x, z), roofAt: land.topAt, inside: (x, z) => keepInside(land.grounds, x, z, WALK_EDGE_M),
+  }, () => refresh());
+  /** Who leads the eye: the hand on the map, or the pad of the walk or of the flight. */
+  let place: "map" | "street" | "air" = "map";
+  const setPlace = (next: typeof place): void => {
+    if (next === place) return;
+    place = next;
+    if (next !== "street") walk.stop();
+    if (next !== "air") flying.stop();
+    controls.enabled = next === "map";
+    pads.walk.show(next === "street");
+    pads.fly.show(next === "air");
     needsResize = true;
   };
   const isClear = (x: number, z: number, distance: number, direction: Vector3): boolean => {
@@ -290,11 +320,11 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   };
   const moveTo = (x: number, z: number, distance: number, direction: Vector3): void => {
     // On from a planned way too: its target hangs in the air, and only another planned way leads down from there.
-    const isPlanned = isInStreet || isLow || riding !== null || flight?.arc !== undefined;
+    const isPlanned = place !== "map" || isLow || riding !== null || flight?.arc !== undefined;
     isLow = false;
     const ended = riding;
     riding = null;
-    setInStreet(false);
+    setPlace("map");
     // For these two seconds no hand can take over: in the middle there is nothing below the eye to turn around.
     controls.enabled = !isPlanned;
     const to = new Vector3(x, groundAt(land.terrain, x, z) + 6, z);
@@ -318,8 +348,8 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     relight: () => { world.relight(); refresh(); },
     focus: () => ({ x: controls.target.x, z: controls.target.z }),
     gaze: () => {
-      const { x, z } = isInStreet ? camera.position : controls.target, toward = camera.getWorldDirection(new Vector3());
-      return { x, z, heading: MathUtils.radToDeg(Math.atan2(toward.x, -toward.z)), tilt: Math.asin(MathUtils.clamp(-toward.y, -1, 1)), distance: camera.position.distanceTo(controls.target), isWalking: isInStreet };
+      const { x, z } = place === "street" ? camera.position : controls.target, toward = camera.getWorldDirection(new Vector3());
+      return { x, z, heading: MathUtils.radToDeg(Math.atan2(toward.x, -toward.z)), tilt: Math.asin(MathUtils.clamp(-toward.y, -1, 1)), distance: camera.position.distanceTo(controls.target), isWalking: place === "street" };
     },
     picture: (width, height, part) => {
       const wide = stage.clientWidth, high = Math.max(stage.clientHeight, 1), scale = width / part.width, shift = shiftOf(wide, high), copy = document.createElement("canvas");
@@ -348,7 +378,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
       const ended = riding;
       riding = null;
       ended?.onEnd();
-      if (!isInStreet) settle();
+      if (place === "map") settle();
       const to = new Vector3(target.x, groundAt(land.terrain, target.x, target.z) + 2.4, target.z), eyeTo = new Vector3(eye.x, groundAt(land.terrain, eye.x, eye.z) + EYE_LEVEL_M, eye.z);
       flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), arc: arcTo(eyeTo, to, pitch ?? 0) };
       flight.arrive = () => {
@@ -361,7 +391,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
         flight.arrive();
         flight = null;
       }
-      setInStreet(true);
+      setPlace("street");
       refresh();
     },
     leaveStreet: () => {
@@ -371,7 +401,8 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     },
     ride: (where, onEnd) => {
       const bus = onGround(where());
-      if (!bus || isInStreet) return;
+      if (!bus || place === "street") return;
+      setPlace("map");
       endRide();
       settle();
       flight = null;
@@ -382,7 +413,33 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
       refresh();
     },
     endRide, isRiding: () => riding !== null,
-    isWalking: () => isInStreet,
+    isWalking: () => place === "street",
+    toAir: () => {
+      if (place === "air") return;
+      hasFlown = true;
+      const isFromStreet = place === "street", { x, y, z } = camera.position, toward = camera.getWorldDirection(new Vector3()), yaw = Math.atan2(toward.z, toward.x), above = y - groundAt(land.terrain, x, z), here = keepInside(land.grounds, x, z, WALK_EDGE_M);
+      const isHere = !flight && !riding && !isFromStreet && above >= MIN_ABOVE_M && above < AIR_FROM_M && here.x === x && here.z === z, back = isFromStreet ? 0 : AIR_M / Math.tan(AIR_TILT), from = isFromStreet ? camera.position : controls.target;
+      const spot = isHere ? here : keepInside(land.grounds, from.x - Math.cos(yaw) * back, from.z - Math.sin(yaw) * back, WALK_EDGE_M);
+      const level = Math.max(isHere ? y : groundAt(land.terrain, spot.x, spot.z) + (isFromStreet ? AIR_LOW_M : AIR_M), (land.topAt(spot.x, spot.z) ?? -Infinity) + AIR_OVER_ROOF_M);
+      const pose: Pose = { x: spot.x, y: level, z: spot.z, yaw, pitch: isHere ? Math.asin(MathUtils.clamp(toward.y, -1, 1)) : -AIR_TILT };
+      const ended = riding;
+      riding = null;
+      if (place === "map") settle();
+      isLow = false;
+      setPlace("air");
+      const eyeTo = new Vector3(pose.x, pose.y, pose.z), to = eyeTo.clone().add(new Vector3(Math.cos(yaw) * Math.cos(pose.pitch), Math.sin(pose.pitch), Math.sin(yaw) * Math.cos(pose.pitch)));
+      flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now(), arc: arcTo(eyeTo, to), arrive: () => flying.start(pose) };
+      // Already up here: the hand leads at once.
+      if (isHere) { flight = null; flying.start(pose); }
+      ended?.onEnd();
+      refresh();
+    },
+    leaveAir: () => {
+      const back = camera.position.clone().sub(controls.target), distance = MathUtils.clamp(back.length(), 180, 700), { x, z } = keepInside(land.grounds, controls.target.x, controls.target.z, EDGE_M);
+      back.normalize().y = MathUtils.clamp(back.y, 0.5, 0.9);
+      moveTo(x, z, distance, back);
+    },
+    isFlying: () => place === "air",
     flyTo: (x, z, distance = 260, isSeen = false, axis = undefined) => {
       const direction = camera.position.clone().sub(controls.target).normalize();
       if (axis) {

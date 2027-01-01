@@ -38,6 +38,7 @@ Modules talk through the types at the top of `src/findings`, `src/heat`, `src/ro
 - People at stops: `places.ts` says where they wait, `boarding.ts` which doors are open, `riders.ts` moves the people (borrowed from `walkers.ts`) and `src/scene/cabins.ts` draws doors, glass and passengers. A new vehicle with doors needs a `CabinShape`. See `docs/riders.md`.
 - Real buses: `src/live` moves them and `life.ts` draws them as `guests` (`src/life/guests.ts`). Another live source can use the same hook. See `docs/live-buses.md`.
 
+- Who leads the eye is `place` in `view.ts`: the hand on the map, the walk (`walk.ts`) or the flight (`air.ts`, `glide.ts`). The two pads share the joystick and the hint (`src/ui/stick.ts`, `hint.ts`) and the class `pad`. A new landmark that reaches above its outline needs nothing more: `tops.ts` reads its shape. See `docs/flying.md`.
 - The demo tour is in `src/tour`: `stories.ts` finds each story in the invented data, `tour.ts` keeps the state, `tourCard.ts` draws the panel, and `showStep` in `app.ts` turns a step into the ordinary layers. It never starts by itself, and any other press on the map ends it and restores what was chosen before.
 
 ## Rules
