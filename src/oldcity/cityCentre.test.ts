@@ -22,6 +22,11 @@ const ORDERED: Record<CentreName, Spec> = {
     along: [-8.5, 52], out: [-1, 94], up: [-7, 29], triangles: { low: 5900, high: 14000 }, top: [24, 28], openings: 150,
     heights: [["the northern wing", [28, 10.5], 13, 19], ["the southern wing", [28, 86], 14, 19], ["the wing between them", [5, 28], 13, 17.5], ["the first tower", [18.7, 40.6], 21, 26], ["the second tower", [19.2, 54.2], 21, 26]],
   },
+  cityHall: {
+    outline: [[72.3, 0], [72.3, 33.9], [54.4, 34], [54.4, 35.7], [49.5, 35.6], [49.5, 32.4], [47.8, 32.5], [45.2, 33.8], [43.4, 33.7], [40.1, 32.2], [37.3, 32.2], [37.3, 34.7], [33.6, 34.8], [33.6, 32.7], [-3.2, 32.7], [-3.3, 3.7], [0, 3.6], [0, 0]],
+    along: [-4.5, 73.5], out: [-1.5, 37], up: [-5, 29], triangles: { low: 3500, high: 9000 }, top: [24, 28.5], openings: 45,
+    heights: [["the roof", [12, 16], 19, 24], ["the western entrance tower", [35.4, 33.6], 23, 27], ["the eastern entrance tower", [52, 34.6], 23, 27], ["the round drum behind the entrance", [45, 26.8], 24, 28.5]],
+  },
 };
 const files = import.meta.glob<string>("../../public/data/*.json", { query: "?raw", import: "default", eager: true });
 const city = parseCity(Object.fromEntries(["base", "buildings", "lines", "areas", "edges", "street", "trees"].map((name) => [name, JSON.parse(files[`../../public/data/${name}.json`])])) as unknown as Parameters<typeof parseCity>[0]);
@@ -66,6 +71,22 @@ describe.each(CENTRE_NAMES)("the city centre: %s", (name) => {
     for (let i = 0; i < ring.length; i += 2) expect(groundAt(city.terrain, ring[i], ring[i + 1]) - site.placing.y).toBeGreaterThan(lowest - 0.05);
     // A building that stands low between slopes keeps its doors free.
     expect(Math.abs(Math.max(...Array.from({ length: ring.length / 2 }, (_, i) => groundAt(city.terrain, ring[i * 2], ring[i * 2 + 1]))) - site.placing.y)).toBeLessThan(2.5);
+  });
+
+  // This one opens to the plaza. The low openings of the others are windows.
+  it.runIf(name === "cityHall")("has doors that reach the ground, on the low side of a slope too", () => {
+    const wrong: string[] = [];
+    for (const shape of site.build("low")) {
+      if (shape.kind !== "wall") continue;
+      const size = Math.hypot(shape.to[0] - shape.from[0], shape.to[1] - shape.from[1]), step = [(shape.to[0] - shape.from[0]) / size, (shape.to[1] - shape.from[1]) / size];
+      const middle = [(shape.from[0] + shape.to[0]) / 2, (shape.from[1] + shape.to[1]) / 2], away = [shape.outer[0] - middle[0], shape.outer[1] - middle[1]], far = Math.hypot(away[0], away[1]);
+      for (const { at, sill, wide, tall } of shape.openings ?? []) {
+        if (wide < 1.4 || tall < 2 || sill > 2.5) continue;
+        const [left, right] = [at - wide / 2, at + wide / 2].map((along) => { const [x, z] = toCity(name, shape.from[0] + step[0] * along + (away[0] / far) * 0.5, shape.from[1] + step[1] * along + (away[1] / far) * 0.5); return groundAt(city.terrain, x, z) - site.placing.y; });
+        if (sill > Math.min(left, right) + 0.12 || sill < Math.max(left, right) - 0.95) wrong.push(`${shape.from} at ${at.toFixed(1)}: sill ${sill.toFixed(2)}, ground ${left.toFixed(2)} ${right.toFixed(2)}`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   it("takes the place of the ordinary building, opens its own card, and blocks the way", () => {

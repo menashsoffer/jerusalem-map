@@ -13,8 +13,8 @@ export interface LandmarkFacts {
 
 const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א", PARISH = "אתר הקהילה", CENTER_SITE = "אתר נוטרדאם";
 
-/** Holy places show public facts only. Invented debts and complaints have no place beside them, not even as a demonstration. */
-export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda", "ethiopian", "notreDame"]);
+/** Holy places and the City Hall show public facts only. Invented debts and complaints have no place beside them, not even as a demonstration. */
+export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda", "ethiopian", "notreDame", "cityHall"]);
 
 /** Sources with addresses are in docs/landmarks.md. */
 export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
@@ -178,6 +178,15 @@ export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
       { label: "בעלים", value: "הכס הקדוש", source: WIKI },
     ],
     estimated: "קו המתאר ומקום המגדלים ממופים. הגבהים, החלונות והקפלה שבולטת מהחזית הם הערכה לפי תצלומים, ביחס לפסל. הצד האחורי והחזית לאורך הכביש לא אומתו.",
+  },
+  cityHall: {
+    title: "בניין העירייה, כיכר ספרא",
+    facts: [
+      { label: "המתחם נחנך", value: "1993", source: WIKI },
+      { label: "אדריכלים", value: "ג׳ק דיימונד וקולקר, קולקר, אפשטיין", source: WIKI },
+      { label: "קומות", value: "6", source: WIKI },
+    ],
+    estimated: "קו המתאר ממופה. הגבהים, החלונות, הסבכות, גגון המתכת והתוף העגול שמעל הכניסה הם הערכה לפי תצלומים. הצד הצפוני והקצה המזרחי לא אומתו.",
   },
   cityWall: {
     title: "חומות העיר העתיקה",
