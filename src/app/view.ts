@@ -23,6 +23,8 @@ export interface View {
   leaveStreet(): void;
   isWalking(): boolean;
   focus(): { x: number; z: number };
+  /** Where the eye stands while walking, or looks at from above, and its heading in degrees clockwise from north. */
+  gaze(): { x: number; z: number; heading: number; distance: number; isWalking: boolean };
   /** Starts or stops cars and people. They only move while the eye is near enough to see them. */
   setMotion(isMoving: boolean): void;
   onFrame(callback: () => void): void;
@@ -42,8 +44,8 @@ const isPhone = matchMedia("(max-width: 820px), (pointer: coarse)").matches;
 /** Two pictures of a 72 Hz screen still fit in. */
 const PHONE_FRAME_MS = 27;
 const TAP_SLOP_PX = 8;
-/** About 30 pictures a second. Below 25 the map gives up sharpness and far details. */
-const STEADY_FRAME_MS = isPhone ? 36 : 34;
+/** Below about 28 pictures a second (23 on a phone) the map gives up sharpness and then far details. */
+const STEADY_FRAME_MS = isPhone ? 36 : 30;
 /** Match the layout in styles.css. */
 const PHONE_WIDTH_PX = 820;
 const PANEL_WIDTH_PX = 386;
@@ -55,7 +57,7 @@ const ease = (share: number): number => (share < 0.5 ? 4 * share ** 3 : 1 - (-2 
 export interface Land { terrain: Terrain; grounds: readonly Rect[] }
 
 /** Metres from the edge of the map to the middle of the picture, and to a walker. */
-const WALK_EDGE_M = 60;
+export const WALK_EDGE_M = 60;
 
 export function createView(world: World, land: Land, roofAt: (x: number, z: number, margin?: number) => number | null, isStone: (x: number, z: number, margin?: number) => boolean, stage: HTMLElement, pad: WalkPad): View {
   const { camera, renderer, scene } = world;
@@ -195,6 +197,10 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     refresh,
     relight: () => { world.relight(); refresh(); },
     focus: () => ({ x: controls.target.x, z: controls.target.z }),
+    gaze: () => {
+      const { x, z } = isInStreet ? camera.position : controls.target, toward = camera.getWorldDirection(new Vector3());
+      return { x, z, heading: MathUtils.radToDeg(Math.atan2(toward.x, -toward.z)), distance: camera.position.distanceTo(controls.target), isWalking: isInStreet };
+    },
     setMotion: (next) => { isMoving = next; refresh(); },
     toStreet: ({ eye, target }) => {
       const to = new Vector3(target.x, groundAt(land.terrain, target.x, target.z) + 2.4, target.z), eyeTo = new Vector3(eye.x, groundAt(land.terrain, eye.x, eye.z) + EYE_LEVEL_M, eye.z);
@@ -204,6 +210,11 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
         camera.updateProjectionMatrix();
         walk.start(eye.x, eye.z, Math.atan2(target.z - eye.z, target.x - eye.x));
       };
+      // From one street to another there is no flight: it would lead through the houses.
+      if (walk.isOn()) {
+        flight.arrive();
+        flight = null;
+      }
       setInStreet(true);
       refresh();
     },

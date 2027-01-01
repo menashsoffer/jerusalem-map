@@ -1,6 +1,6 @@
 import { Mesh, MeshBasicMaterial, WebGLRenderer, type Raycaster } from "three";
 import type { City } from "../data/cityData";
-import { AREAS } from "../data/areas";
+import { AREAS, keepInside, unionOf } from "../data/areas";
 import { createDemoCity, type DemoCity, type Place } from "../data/demoCity";
 import { distanceToLine } from "../data/geometry";
 import { joinCity } from "../data/joinCity";
@@ -17,6 +17,7 @@ import type { Extent } from "../scene/surroundings";
 import { groundAt, groundRect, terrainGeometry } from "../scene/terrain";
 import type { Extras } from "../scene/district";
 import { createWorld } from "../scene/world";
+import { createMiniMap } from "../ui/miniMap";
 import { AREA_LOOK, areaSwitch, NO_NUMBER } from "../ui/areaCard";
 import { buildingCard, buildingTitle, landmarkCard } from "../ui/buildingCard";
 import { el, icon, need, type IconName } from "../ui/dom";
@@ -39,7 +40,7 @@ import { createShelterLayer, densest } from "./shelterLayer";
 import { planSurvey, suggestStops, surveyStart, type Survey } from "./survey";
 import { streetView } from "./streetView";
 import { createWalkPad } from "../ui/walkPad";
-import { createView } from "./view";
+import { createView, WALK_EDGE_M } from "./view";
 
 type Mode = "info" | "findings" | "heat" | "services" | "route";
 const MODES: Record<Mode, readonly [IconName, string]> = {
@@ -56,6 +57,8 @@ const SHELTERS_NEAREST_M = 130, WALK_SHELTERS_M = 350;
 const UPRIGHT_PART_M = { x: 250, z: 350 };
 /** The panel of a phone is never higher than this. See styles.css. */
 const PANEL_SHARE = 0.42;
+/** Somebody who points at a place on the small map wants to stand this close to it, in metres. */
+const PRESSED_M = 90;
 /** The middle of a bus may lie this far behind the spot that a tap hits. */
 const BUS_BEHIND_M = { stone: 2, ground: 8 };
 
@@ -86,6 +89,10 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const isTaken = (x: number, z: number, margin?: number): boolean => roofAt(x, z, margin) !== null || plan.isStone(x, z, margin);
   const view = createView(world, land, (x, z, margin) => roofAt(x, z, margin), (x, z, margin) => plan.isStone(x, z, margin), stage, createWalkPad(isPhone, () => view.leaveStreet()));
   const labels = createLabels(stage, isPhone ? 9 : 18);
+  const miniMap = createMiniMap(({ x, z }) => {
+    tour.leave();
+    if (view.isWalking()) view.toStreet(streetView(city, isTaken, keepInside(land.grounds, x, z, WALK_EDGE_M), PRESSED_M)); else view.flyTo(x, z, Math.min(view.gaze().distance, 600));
+  });
   const tapGround = new Mesh(terrainGeometry(city.terrain), new MeshBasicMaterial());
 
   let mode: Mode = "info", selected: number | null = null, rule: RuleId | null = null, heat: HeatKind = "residents";
@@ -335,6 +342,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     select(index);
   });
   view.onFrame(() => {
+    miniMap.show(view.gaze());
     busLayer.follow(view.isWalking());
     shelters.place(world.camera, mode === "services" && !tour.isOpen(), view.isWalking() ? WALK_SHELTERS_M : Infinity);
     labels.place(world.camera, view.isWalking() ? WALK_NAMES_M : Infinity, !tour.isOpen());
@@ -399,7 +407,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   parts.watch(() => { void fit(); showSettings(); rememberParts(new Set(PARTS.flatMap(([id]) => (isOnish(id) ? [id] : [])))); });
   setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   need("tools").append(settings.gear, el("button", { type: "button", className: "round", ariaLabel: "מבט מהרחוב", title: "מבט מהרחוב", onclick: () => (tour.leave(), view.isWalking() ? view.leaveStreet() : view.toStreet(streetView(city, isTaken, view.focus()))) }, icon("walk")), el("button", { type: "button", className: "round", ariaLabel: "כל המפה", title: "כל המפה", onclick: view.overview }, icon("overview")), motionButton);
-  document.body.append(settings.menu);
+  document.body.append(settings.menu, miniMap.node);
 
   document.body.append(busLayer.status);
 
@@ -407,6 +415,10 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const nameAll = (): void => {
     const names = cityNames(city, plan);
     labels.setNames(names);
+    miniMap.draw({
+      rect: unionOf(land.grounds), streets: city.lines.filter(({ kind }) => kind !== "rail"), green: city.areas.filter(({ kind }) => kind === "green").map(({ ring }) => ring),
+      walls: city.street.walls.filter(({ kind }) => kind === "city_wall").map(({ line }) => line), places: names.filter(({ kind }) => kind !== "street"),
+    });
     search.setEntries(names.map((name) => ({
       text: name.text, note: name.kind === "street" ? "רחוב" : "מקום", open: () => { tour.leave(); view.flyTo(name.x, name.z, name.kind === "street" ? 330 : 240); },
     })));
