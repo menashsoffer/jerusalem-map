@@ -110,6 +110,28 @@ describe("the switches of the areas", () => {
     expect([layer.layer, layer.set?.layer]).toEqual(["immigrants", "immigrants"]);
   });
 
+  it("never leaves a card of one layer over the colours of another", async () => {
+    const { layer } = start([[ages], [immigrants], new Error("no network")]), quiet = console.error;
+    layer.press("ages");
+    await settle();
+    layer.press("immigrants");
+    layer.choose(0, 0);
+    const id = layer.chosen?.id;
+    expect(layer.chosen?.ages).not.toBeNull();
+    await settle();
+    expect([layer.chosen?.id, layer.chosen?.ages]).toEqual([id, null]);
+
+    const failing = start([[ages], new Error("no network")]).layer;
+    failing.press("ages");
+    await settle();
+    failing.press("immigrants");
+    failing.choose(0, 0);
+    console.error = () => undefined;
+    await settle();
+    console.error = quiet;
+    expect([failing.state, failing.chosen, failing.set]).toEqual(["failed", null, null]);
+  });
+
   it("says that it failed and tries again on the next press", async () => {
     const { layer } = start([new Error("no network")]), quiet = console.error;
     console.error = () => undefined;

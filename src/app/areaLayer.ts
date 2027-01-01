@@ -21,7 +21,8 @@ export interface Areas {
 interface Tools {
   /** The files of one layer, one for each part of the map. */
   load(layer: AreaLayer): Promise<readonly unknown[]>;
-  onState(): void;
+  /** `hadCard`: a card was open. It now shows the same area with the new numbers, or is gone. */
+  onState(hadCard: boolean): void;
   onChoice(): void;
 }
 
@@ -33,8 +34,10 @@ export function createAreaLayer({ load, onState, onChoice }: Tools): Areas {
     state = next;
     if (next === "off") layer = null;
     if (next !== "loading") shown = next === "on" && layer !== null ? sets.get(layer) ?? null : null;
-    chosen = null;
-    onState();
+    // A card never outlives its numbers.
+    const before = chosen;
+    chosen = shown?.areas.find(({ id }) => id === before?.id) ?? null;
+    onState(before !== null);
   };
   const fetchOnce = (wanted: AreaLayer): Promise<void> => {
     const now = loading.get(wanted) ?? load(wanted).then((files) => { sets.set(wanted, readAreas(wanted, files)); }).catch((error: unknown) => { console.error(error); }).then(() => { loading.delete(wanted); });

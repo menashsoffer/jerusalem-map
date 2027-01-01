@@ -293,22 +293,25 @@ export function startApp(first: City, extent?: Extent): (area: City) => void {
   });
   const areas = createAreaLayer({
     load: (layer) => Promise.all(AREAS.map(async ({ folder }) => insidePage(folder + layer) ?? await fetchJson(`./data/${folder}${layer}.json`, 20_000))),
-    onState: () => {
+    onState: (hadCard) => {
       if (mode !== "heat" || tour.isOpen()) return;
       showLayer();
+      if (hadCard) return showArea();
       if (isBusy()) return;
       const focused = document.activeElement instanceof HTMLElement && panel.contains(document.activeElement) ? document.activeElement.dataset.layer : undefined;
       showPanel();
       if (focused) panel.querySelector<HTMLElement>(`[data-layer="${focused}"]`)?.focus({ preventScroll: true });
     },
-    onChoice: () => {
-      selected = null;
-      busLayer.close();
-      if (areas.chosen) overlays.selectArea(areas.chosen); else overlays.select(null);
-      showPanel();
-      view.refresh();
-    },
+    onChoice: () => showArea(),
   });
+  /** The card and the borders of the chosen area, or neither. */
+  const showArea = (): void => {
+    selected = null;
+    busLayer.close();
+    if (areas.chosen) overlays.selectArea(areas.chosen); else overlays.select(null);
+    showPanel();
+    view.refresh();
+  };
   const closeCards = (): void => { busLayer.close(); shelters.close(); areas.close(); };
   view.onTap((raycaster) => {
     if (busLayer.tap(raycaster, () => Math.min(...([[world.solids(), BUS_BEHIND_M.stone], [[tapGround], BUS_BEHIND_M.ground]] as const).map(([things, more]) => (raycaster.intersectObjects([...things], true)[0]?.distance ?? Infinity) + more)))) return;
