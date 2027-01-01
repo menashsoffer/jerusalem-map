@@ -6,7 +6,8 @@ const VIEWS: readonly Seen[] = [
   { x: 12.34, z: -567.8, distance: 420, yaw: 1.234, tilt: 0.61 },
   { x: -1297, z: 1346, distance: 9, yaw: -3.14, tilt: 1.4, building: ID, light: "sunset" },
   { x: 0, z: 0, distance: 2300, yaw: 7, tilt: 0.02, light: "now" },
-  { x: -1296.96, z: -1213.94, distance: 1, yaw: 2, tilt: -0.59, building: `${ID}/2`, light: "sunset" },
+  { x: -1296.96, z: -1213.94, distance: 1, yaw: 2, tilt: -0.59, building: `${ID}/2`, light: 18.25 },
+  { x: 5, z: 5, distance: 100, yaw: 0, tilt: 1, light: 0 },
 ];
 
 describe("a link to a view", () => {
@@ -23,7 +24,7 @@ describe("a link to a view", () => {
     }
   });
   it("is refused when it is broken or strange", () => {
-    const bad = ["", "#", "#top", "#v=1,2", "#v=a,b,c,d,e", "#v=NaN,0,100,0,1", "#v=1e999,0,100,0,1", "#v=0,0,-5,0,1", "#v=99999999,0,100,0,1", "#<script>", "#%E0%A4%A", `#${"9".repeat(5000)}`, `#v=0,0,100,0,1&b=<img>`, "#v=0,0,100,0,1&l=noon", "#v=0,0,100,0,1&l=day&l=day", "#v=0,0,100,0,1&x=1", "#v=,0,100,0,1", "#v=0,0,100,9,1"];
+    const bad = ["", "#", "#top", "#v=1,2", "#v=a,b,c,d,e", "#v=NaN,0,100,0,1", "#v=1e999,0,100,0,1", "#v=0,0,-5,0,1", "#v=99999999,0,100,0,1", "#<script>", "#%E0%A4%A", `#${"9".repeat(5000)}`, `#v=0,0,100,0,1&b=<img>`, "#v=0,0,100,0,1&l=noon", "#v=0,0,100,0,1&l=25", "#v=0,0,100,0,1&l=", "#v=0,0,100,0,1&x=9", "#v=0,0,100,0,1&l=day&l=day", "#v=0,0,100,0,1&x=1", "#v=,0,100,0,1", "#v=0,0,100,9,1"];
     for (const hash of bad) expect(fromLink(hash), hash.slice(0, 40)).toBeNull();
   });
 });
