@@ -18,6 +18,10 @@ describe("the way from the street to the air and back", () => {
     expect(Math.max(steps[0], steps[299])).toBeLessThan(most * 0.12);
     expect(at.slice(1).reduce((sum, pose, i) => sum + turn(pose.yaw - at[i].yaw), 0)).toBeLessThan(turn(to.yaw - from.yaw) + 0.02);
   });
+  it("steps around a tower right beside the street by climbing first", () => {
+    const tower = (x: number, z: number): number => (x > 3 && x < 30 && Math.abs(z) < 30 ? 760 : 700), up = planArc(street, { ...sky, y: 775 }, tower, false);
+    for (let i = 0; i <= 300; i++) { const { x, y, z } = up.at(i / 300); expect(y).toBeGreaterThan(tower(x, z)); }
+  });
   it("is there at once for somebody who asked for less motion", () => {
     const arc = planArc(street, sky, lowest, true);
     expect(arc.seconds).toBe(0);

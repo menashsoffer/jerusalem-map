@@ -96,11 +96,11 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
       camera.position.y = MathUtils.lerp(camera.position.y, roof + 2.5, 0.3);
       refresh();
     }
+    fitLimits();
+  };
+  const fitLimits = (): void => {
     // The eye may look up between the houses from the street, but from above it always looks down.
     controls.maxPolarAngle = MathUtils.degToRad(MathUtils.lerp(97, 83, height()));
-    fitNear();
-  };
-  const fitNear = (): void => {
     const near = MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.02, 0.35, 4);
     if (Math.abs(near / camera.near - 1) > 0.2) {
       camera.near = near;
@@ -132,6 +132,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
       else {
         const { arrive } = flight;
         flight = null;
+        if (arc) fitLimits();
         arrive?.();
       }
     }
@@ -140,7 +141,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
       controls.target.copy(walk.ahead);
     } else if (flight?.arc) {
       // The way is planned. The limits that keep a hand from leading the eye astray would bend it.
-      fitNear();
+      fitLimits();
     } else {
       if (controls.update()) refresh();
       keepInCity();
@@ -199,12 +200,24 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     for (let away = 6; away < distance; away += 4) if ((roofAt(x + way.x * away, z + way.z * away) ?? -Infinity) > ground + way.y * away) return false;
     return true;
   };
+  /** Forgets the last push of a hand, or it would go on after the walk. */
+  const settle = (): void => {
+    const eye = camera.position.clone(), target = controls.target.clone();
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = !calm.matches;
+    camera.position.copy(eye);
+    controls.target.copy(target);
+    camera.lookAt(target);
+  };
   const moveTo = (x: number, z: number, distance: number, direction: Vector3): void => {
     const isTakeOff = isInStreet;
     setInStreet(false);
+    // For these two seconds no hand can take over: in the middle there is nothing below the eye to turn around.
+    controls.enabled = !isTakeOff;
     const to = new Vector3(x, groundAt(land.terrain, x, z) + 6, z);
     const eyeTo = to.clone().addScaledVector(direction.normalize(), distance);
-    flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), ...(isTakeOff ? { arc: arcTo(eyeTo, to) } : {}) };
+    flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), ...(isTakeOff ? { arc: arcTo(eyeTo, to), arrive: () => { controls.enabled = true; } } : {}) };
     refresh();
   };
 
@@ -227,6 +240,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     },
     setMotion: (next) => { isMoving = next; refresh(); },
     toStreet: ({ eye, target, pitch }) => {
+      if (!isInStreet) settle();
       const to = new Vector3(target.x, groundAt(land.terrain, target.x, target.z) + 2.4, target.z), eyeTo = new Vector3(eye.x, groundAt(land.terrain, eye.x, eye.z) + EYE_LEVEL_M, eye.z);
       flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), arc: arcTo(eyeTo, to, pitch ?? 0) };
       flight.arrive = () => {
