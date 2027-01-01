@@ -9,8 +9,8 @@ import { groundAt } from "./terrain";
  * It gives narrow streets their shade and walls their warm light at night without any extra lights.
  */
 export interface Surroundings {
-  /** `look: true` also reads the per-vertex "look" of small objects, see parts.ts. `grain` adds earth and grass detail up close. `lamplit` lets only the corners glow that say so, see joined.ts. */
-  apply(material: MeshStandardMaterial, options?: { look?: boolean; grain?: boolean; lamplit?: boolean; wind?: Wind }): void;
+  /** `look: true` also reads the per-vertex "look" of small objects, see parts.ts. `grain` adds earth and grass detail up close. `lamplit` lets only the corners glow that say so, see joined.ts. `matte` is for leaves: their light falls as on one round crown, whose rim would mirror the whole sky and turn white. */
+  apply(material: MeshStandardMaterial, options?: { look?: boolean; grain?: boolean; lamplit?: boolean; wind?: Wind; matte?: boolean }): void;
   /** Moves the wind on. Not called while movement is paused, so everything stands still. */
   blow(seconds: number): void;
   setNight(amount: number): void;
@@ -165,7 +165,7 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
     setWeather: (wet, snow) => { weather.cityWet.value = wet; weather.citySnow.value = snow; },
     setNight: (amount) => { uniforms.cityNight.value = amount; },
     blow: (seconds) => { uniforms.cityTime.value += seconds; },
-    apply: (material, { look = false, grain = false, lamplit = false, wind } = {}) => {
+    apply: (material, { look = false, grain = false, lamplit = false, wind, matte = false } = {}) => {
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms);
         shader.vertexShader = shader.vertexShader
@@ -190,7 +190,8 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
             reflectedLight.indirectDiffuse *= sky;
             reflectedLight.indirectSpecular *= mix(sky, 1.0, 0.35);
             float lamp = around.g * exp(-above * above / 42.0) * cityNight * (0.62 + 0.38 * outward.y);
-            reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb) * vec3(1.0, 0.68, 0.36) * lamp * 4.2;`);
+            reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb) * vec3(1.0, 0.68, 0.36) * lamp * 4.2;
+            ${matte ? "reflectedLight.indirectSpecular *= 0.12; reflectedLight.directSpecular *= 0.2;" : ""}`);
         if (wind) {
           const { height, bend, speed, stiff, flutter } = wind, number = (value: number): string => value.toFixed(3);
           shader.vertexShader = shader.vertexShader
@@ -246,7 +247,7 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
           .replace("#include <roughnessmap_fragment>", "float roughnessFactor = 1.0 - vLook.y;")
           .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vColor.rgb * vLook.z * cityNight * 3.0;");
       };
-      material.customProgramCacheKey = () => `city ${look} ${grain} ${lamplit} ${JSON.stringify(wind ?? null)}`;
+      material.customProgramCacheKey = () => `city ${look} ${grain} ${lamplit} ${matte} ${JSON.stringify(wind ?? null)}`;
     },
   };
 }

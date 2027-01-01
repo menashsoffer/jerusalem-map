@@ -63,7 +63,8 @@ function leafGeometry(cards: Float32Array, { middle, wide, tall }: Crown, every:
       position.push(x, y, z);
       normal.push(light.x, light.y, light.z);
       uv.push(corner === 1 || corner === 2 ? 1 : 0, corner > 1 ? 1 : 0);
-      const shade = (0.5 + 0.5 * out) * (0.72 + 0.28 * (light.y * 0.5 + 0.5));
+      // Deep inside the crown it is dark.
+      const shade = (0.42 + 0.58 * out ** 1.6) * (0.66 + 0.34 * (light.y * 0.5 + 0.5));
       colour.push(shade, shade, shade);
     }
     index.push(start, start + 1, start + 2, start, start + 2, start + 3);
@@ -138,7 +139,7 @@ function plantAll(city: City, cypresses: readonly { x: number; z: number }[]): R
 export function createTrees(city: City, surroundings: Surroundings, quality: "high" | "low", cypresses: readonly { x: number; z: number }[] = []): readonly Scatter[] {
   const placed = plantAll(city, cypresses), isHigh = quality === "high", near = isHigh ? 62 : 26, middle = isHigh ? 190 : 85, far = isHigh ? 1900 : 900;
   const mass = new MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-  surroundings.apply(mass);
+  surroundings.apply(mass, { matte: true });
   const textures = new Map<LeafKind, ReturnType<typeof leafTexture>>();
   return TREE_KINDS.flatMap((kind) => {
     const { leaf, bark, wind, flutter } = SPECIES[kind], mesh = city.treeMeshes[kind], crown = crownOf(mesh.cards), places = placed[kind];
@@ -147,7 +148,7 @@ export function createTrees(city: City, surroundings: Surroundings, quality: "hi
     textures.set(leaf, map);
     const leaves = new MeshStandardMaterial({ map, alphaTest: 0.42, vertexColors: true, roughness: 0.88, side: DoubleSide });
     const wood = new MeshStandardMaterial({ color: bark, roughness: 1 });
-    surroundings.apply(leaves, { wind: { ...wind, height: crown.top, flutter } });
+    surroundings.apply(leaves, { matte: true, wind: { ...wind, height: crown.top, flutter } });
     surroundings.apply(wood, { wind: { ...wind, height: crown.top, flutter: 0 } });
     const thin = kind === "palm" || kind === "cypress" ? 2 : 3;
     return [

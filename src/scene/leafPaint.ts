@@ -12,7 +12,7 @@ const strewn = (amount: number, long: number, wide: number): Pencil => (context,
     context.save();
     context.translate(size / 2 + Math.cos(angle) * reach, size / 2 + Math.sin(angle) * reach);
     context.rotate(random() * Math.PI * 2);
-    context.fillStyle = `hsl(80 6% ${60 + random() * 40}%)`;
+    context.fillStyle = `hsl(80 8% ${44 + random() * 50}%)`;
     context.beginPath();
     context.ellipse(0, 0, size * long, size * wide, 0, 0, Math.PI * 2);
     context.fill();
@@ -26,7 +26,7 @@ const tufts = (amount: number, long: number, thick: number): Pencil => (context,
     const angle = random() * Math.PI * 2, reach = Math.sqrt(random()) * size * 0.3, x = size / 2 + Math.cos(angle) * reach, y = size / 2 + Math.sin(angle) * reach;
     for (let i = 0; i < 26; i++) {
       const out = random() * Math.PI * 2, far = size * long * (0.6 + random() * 0.6);
-      context.strokeStyle = `hsl(85 7% ${54 + random() * 44}%)`;
+      context.strokeStyle = `hsl(85 9% ${42 + random() * 52}%)`;
       context.beginPath();
       context.moveTo(x, y);
       context.lineTo(x + Math.cos(out) * far, y + Math.sin(out) * far);
