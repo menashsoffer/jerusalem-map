@@ -41,7 +41,7 @@ export function introPanel(counts: { buildings: number; findings: number; mapped
 }
 
 export function findingsPanel(
-  items: readonly FoundItem[], active: RuleId | null, actions: { filter: (rule: RuleId | null) => void; open: (index: number) => void; toRoute: () => void },
+  items: readonly FoundItem[], active: RuleId | null, notices: HTMLElement | null, actions: { filter: (rule: RuleId | null) => void; open: (index: number) => void; toRoute: () => void },
 ): HTMLElement {
   const shown = active ? items.filter((item) => item.finding.rule === active) : items;
   const count = (rule: RuleId): number => items.filter((item) => item.finding.rule === rule).length;
@@ -51,6 +51,7 @@ export function findingsPanel(
       chip("הכול", active === null, () => actions.filter(null)),
       ...(Object.keys(RULE_NAMES) as RuleId[]).map((rule) => chip(`${RULE_NAMES[rule]} ${count(rule)}`, active === rule, () => actions.filter(rule)))),
     el("button", { className: "wide", type: "button", onclick: actions.toRoute }, icon("route"), "מסלול לסוקר"),
+    notices,
     el("ul", { className: "list" }, ...shown.slice(0, LIST_LIMIT).map(({ index, building, finding }) =>
       el("li", {}, el("button", { type: "button", onclick: () => actions.open(index) },
         el("strong", {}, buildingTitle(building)), el("span", {}, RULE_NAMES[finding.rule]))))),
