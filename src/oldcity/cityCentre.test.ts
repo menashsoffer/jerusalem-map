@@ -19,8 +19,13 @@ const ORDERED: Record<CentreName, Spec> = {
   },
   generali: {
     outline: [[43.5, -18.2], [54.2, 9.1], [43.2, 16.1], [38.4, 16], [0, 10.4], [0, 0]],
-    along: [-1, 55.5], out: [-19.5, 17.5], up: [-2, 29], triangles: { low: 3100, high: 8000 }, top: [21.5, 26], openings: 60,
+    along: [-1, 55.5], out: [-19.5, 17.5], up: [-2, 29], triangles: { low: 3100, high: 8000 }, fromBelow: true, top: [21.5, 26], openings: 60,
     heights: [["the roof behind the lion", [16, 2], 18, 22.5], ["the higher wing at the back", [47, 0], 20, 27], ["the lion", [1.7, 5.2], 20.9, 23]],
+  },
+  italianHospital: {
+    outline: [[48.5, 0.1], [48.5, 22.5], [42.4, 22.5], [42.4, 39.3], [46.9, 39.3], [46.9, 58.6], [36.7, 58.6], [36.6, 97.3], [13.3, 97.2], [13.3, 94.6], [0, 94.6], [0.1, 78], [18.4, 78], [18.4, 74], [21.5, 74], [21.5, 54.4], [19.8, 54.4], [19.9, 33], [22.7, 33], [22.8, 0]],
+    along: [-1, 49.5], out: [-1, 98.5], up: [-5.5, 36.5], triangles: { low: 7400, high: 18000 }, fromBelow: true, top: [32, 36], openings: 130,
+    heights: [["the northern block", [36, 11], 14, 16.5], ["the southern block", [28, 86], 14, 16.5], ["the northern link", [32, 30], 5, 7.6], ["the southern link", [30, 66], 5, 7.6], ["the arcade", [23, 45], 5, 7.6], ["the south western wing", [9, 86], 7, 11], ["the lantern of the chapel", [33.5, 48.8], 18.5, 22], ["the nave", [43, 49.2], 11.5, 15], ["the tower", [19.2, 57.2], 31, 36]],
   },
   notreDame: {
     outline: [[1.8, 89.6], [-0.9, 89.7], [-1.1, 58.9], [-7.5, 58.6], [-7.4, 40], [-5.3, 40.1], [-5.1, 32.9], [-0.5, 33], [0, 0], [9, 0.2], [8.8, 5.2], [46.5, 5.2], [46.9, 16], [13, 16.6], [11.9, 41.8], [16.9, 41.5], [16.7, 39.9], [17.7, 38.7], [19.6, 38.8], [20.6, 40.1], [20.4, 42.3], [18.3, 42.5], [18.2, 52.5], [19.6, 52.3], [21.1, 53.1], [21.3, 54.6], [20.9, 55.6], [19.7, 56.1], [17.9, 56], [16.9, 54.2], [14.3, 54.4], [14.6, 79.2], [45.3, 80], [45.5, 83.4], [50.5, 83.7], [50.5, 92.1], [49.2, 92.1], [49.2, 92.9], [1.8, 92.6]],
@@ -60,7 +65,7 @@ describe.each(CENTRE_NAMES)("the city centre: %s", (name) => {
   });
 
   it("has no holes, no bare ground inside its outline and no hidden windows", () => {
-    for (const detail of ["low", "high"] as const) expect(lookAround(site.build(detail), spec.outline)).toEqual([]);
+    for (const detail of ["low", "high"] as const) expect(lookAround(site.build(detail), spec.outline, spec.fromBelow)).toEqual([]);
   }, 30_000);
 
   it("stands on its mapped outline and on the ground", () => {
@@ -78,20 +83,23 @@ describe.each(CENTRE_NAMES)("the city centre: %s", (name) => {
     expect(Math.abs(Math.max(...Array.from({ length: ring.length / 2 }, (_, i) => groundAt(city.terrain, ring[i * 2], ring[i * 2 + 1]))) - site.placing.y)).toBeLessThan(2.5);
   });
 
-  // These two open to the street all around. The low openings of the others are windows.
-  it.runIf(name === "generali" || name === "cityHall")("has doors that reach the ground, on the low side of a slope too", () => {
+  // These two open to the street all around, and the hospital has one portal. Its other low openings, and those of the two churches, are windows.
+  it.runIf(name === "generali" || name === "cityHall" || name === "italianHospital")("has doors that reach the ground, on the low side of a slope too", () => {
     const wrong: string[] = [];
+    let doors = 0;
     for (const shape of site.build("low")) {
       if (shape.kind !== "wall") continue;
       const size = Math.hypot(shape.to[0] - shape.from[0], shape.to[1] - shape.from[1]), step = [(shape.to[0] - shape.from[0]) / size, (shape.to[1] - shape.from[1]) / size];
       const middle = [(shape.from[0] + shape.to[0]) / 2, (shape.from[1] + shape.to[1]) / 2], away = [shape.outer[0] - middle[0], shape.outer[1] - middle[1]], far = Math.hypot(away[0], away[1]);
-      for (const { at, sill, wide, tall } of shape.openings ?? []) {
-        if (wide < 1.4 || tall < 2 || sill > 2.5) continue;
+      for (const { at, sill, wide, tall, fill } of shape.openings ?? []) {
+        if (wide < 1.4 || tall < 2 || sill > 2.5 || (name === "italianHospital" && fill !== "wood")) continue;
+        doors++;
         const [left, right] = [at - wide / 2, at + wide / 2].map((along) => { const [x, z] = toCity(name, shape.from[0] + step[0] * along + (away[0] / far) * 0.5, shape.from[1] + step[1] * along + (away[1] / far) * 0.5); return groundAt(city.terrain, x, z) - site.placing.y; });
         if (sill > Math.min(left, right) + 0.12 || sill < Math.max(left, right) - 0.95) wrong.push(`${shape.from} at ${at.toFixed(1)}: sill ${sill.toFixed(2)}, ground ${left.toFixed(2)} ${right.toFixed(2)}`);
       }
     }
     expect(wrong).toEqual([]);
+    expect(doors).toBeGreaterThan(0);
   });
 
   it("takes the place of the ordinary building, opens its own card, and blocks the way", () => {

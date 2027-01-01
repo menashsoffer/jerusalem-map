@@ -1,4 +1,4 @@
-// Looks at a list of shapes from 17 sides on a grid of half a metre, and says where one sees into it. Used by the tests only.
+// Looks at a list of shapes from 17 sides, or 25 with the ones from below, on a grid of half a metre, and says where one sees into it. Used by the tests only.
 import { cornersOf, type Shape, type Spot } from "./shapeList";
 type V3 = readonly [number, number, number]; // [along, up, out]
 interface Tri { of: number; a: V3; b: V3; c: V3; n: V3; isBoth: boolean; clip?: readonly Spot[] }
@@ -38,13 +38,17 @@ function trianglesFor(s: Shape, of: number): Tri[] {
 
 const CELL = 0.5;
 /** Places where one looks into the building, spots of the outline without a roof, and windows hidden behind another shape. Empty = passes. */
-export function lookAround(shapes: readonly Shape[], outline: readonly Spot[]): string[] {
+export function lookAround(shapes: readonly Shape[], outline: readonly Spot[], fromBelow = false): string[] {
   const wrong: string[] = [], all = shapes.flatMap(trianglesFor), views: V3[] = [[0, -1, 0]];
-  for (const down of [0.05, 0.7]) for (let i = 0; i < 8; i++) views.push([Math.cos((i * Math.PI) / 4 + 0.03), -down, Math.sin((i * Math.PI) / 4 + 0.03)]);
+  for (const down of fromBelow ? [-0.5, 0.05, 0.7] : [0.05, 0.7]) for (let i = 0; i < 8; i++) views.push([Math.cos((i * Math.PI) / 4 + 0.03), -down, Math.sin((i * Math.PI) / 4 + 0.03)]);
+  // Looking up, the ground hides what stands in it: a sheet under the whole building, at the foot of its walls.
+  const corners = shapes.flatMap(cornersOf), low = [0, 1, 2].map((k) => Math.min(...corners.map((c) => c[k]))), far = [0, 2].map((k) => Math.max(...corners.map((c) => c[k])));
+  const ground: V3[] = [[low[0], low[1], low[2]], [far[0], low[1], low[2]], [far[0], low[1], far[1]], [low[0], low[1], far[1]]];
+  const sheet = [2, 3].map((i): Tri => ({ of: -1, a: ground[0], b: ground[i - 1], c: ground[i], n: [0, -1, 0], isBoth: true }));
   views.forEach((raw) => {
     const size = Math.hypot(...raw), view: V3 = [raw[0] / size, raw[1] / size, raw[2] / size], u: V3 = Math.abs(view[1]) > 0.99 ? [1, 0, 0] : [-view[2] / Math.hypot(view[0], view[2]), 0, view[0] / Math.hypot(view[0], view[2])], v = cross(u, view);
     const near = new Map<string, { depth: number; isFront: boolean; of: number; at: V3 }>();
-    for (const { of, a, b, c, n, isBoth, clip } of all) {
+    for (const { of, a, b, c, n, isBoth, clip } of raw[1] > 0 ? [...all, ...sheet] : all) {
       const [p, q, r] = [a, b, c].map((corner) => [dot(corner, u), dot(corner, v), dot(corner, view)]), area = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]);
       if (Math.abs(area) < 1e-9) continue;
       for (let i = Math.ceil(Math.min(p[0], q[0], r[0]) / CELL); i * CELL <= Math.max(p[0], q[0], r[0]); i++) for (let j = Math.ceil(Math.min(p[1], q[1], r[1]) / CELL); j * CELL <= Math.max(p[1], q[1], r[1]); j++) {
@@ -96,5 +100,7 @@ export const heightAt = (shapes: readonly Shape[], [a, o]: Spot): number => Math
 
 export interface Spec {
   outline: readonly Spot[]; along: readonly [number, number]; out: readonly [number, number]; up: readonly [number, number]; triangles: { low: number; high: number };
+  /** Also look up at it, for gaps under its eaves. */
+  fromBelow?: boolean;
   top: readonly [number, number]; openings: number; heights: readonly (readonly [what: string, spot: Spot, from: number, to: number])[];
 }

@@ -11,10 +11,10 @@ export interface LandmarkFacts {
   estimated: string;
 }
 
-const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א", PARISH = "אתר הקהילה", CENTER_SITE = "אתר נוטרדאם";
+const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א", PARISH = "אתר הקהילה", HIMETOP = "Himetop", CENTER_SITE = "אתר נוטרדאם";
 
-/** Holy places and the City Hall show public facts only. Invented debts and complaints have no place beside them, not even as a demonstration. */
-export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda", "ethiopian", "notreDame", "cityHall"]);
+/** Holy places, the City Hall and a ministry show public facts only. Invented debts and complaints have no place beside them, not even as a demonstration. */
+export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda", "ethiopian", "italianHospital", "notreDame", "cityHall"]);
 
 /** Sources with addresses are in docs/landmarks.md. */
 export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
@@ -178,6 +178,16 @@ export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
       { label: "על הגג", value: "האריה של מרקוס הקדוש", source: WIKI },
     ],
     estimated: "קו המתאר ממופה. הגבהים, האריה, החלונות והמקום שבו מתחיל האגף הגבוה הם הערכה לפי תצלומים. הצד האחורי לא אומת.",
+  },
+  italianHospital: {
+    title: "בית החולים האיטלקי",
+    facts: [
+      { label: "נבנה", value: "1910 עד 1919", source: HIMETOP },
+      { label: "אדריכלים", value: "האחים אנטוניו וג׳וליו ברלוצי", source: `${HIMETOP} ו${WIKI}` },
+      { label: "מיטות", value: "100", source: HIMETOP },
+      { label: "היום", value: "משרד החינוך", source: HIMETOP },
+    ],
+    estimated: "קו המתאר ממופה. כל הגבהים, מקום המגדל, הקפלה והחלונות הם הערכה לפי תצלומים. הצדדים הצפוני והדרומי לא אומתו.",
   },
   notreDame: {
     title: "מרכז נוטרדאם",

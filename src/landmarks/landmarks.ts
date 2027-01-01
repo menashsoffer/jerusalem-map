@@ -109,6 +109,7 @@ const OUTLINES = {
     "b09a0619-0e83-4a53-bb44-29c2e2787417", "f8cbd389-9ab5-4785-8eef-59b3853d8da2", "17c499a6-f94b-4a04-82b5-f3baeeaa2b8f", "eb39ac18-1e7f-4076-ad01-d43ec364422b"],
   ethiopian: [CENTRE.ethiopian.id],
   generali: [CENTRE.generali.id],
+  italianHospital: [CENTRE.italianHospital.id],
   notreDame: [CENTRE.notreDame.id],
   cityHall: [CENTRE.cityHall.id],
   // Dug-out walls of the pools and of the churches above them.
