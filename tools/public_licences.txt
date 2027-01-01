@@ -19,6 +19,18 @@ Public shelters (data/shelters.json)
   The file is offered under the same licence. Not for use in an emergency.
   https://jerusalem.datacity.org.il/dataset/public-shelters
 
+Ages and immigrants by area (data/ages.json, data/immigrants.json and the same names in data/old-city)
+  Israel Central Bureau of Statistics. It has not approved this map and does not stand behind it.
+  The shares were counted from its numbers, and the borders were cut to this map.
+  הלשכה המרכזית לסטטיסטיקה (הלמ"ס), אזורים סטטיסטיים 2022, אוכלוסייה 2024, (1.1.2027), ניתן לצפייה באתר:
+  https://www.cbs.gov.il/he/publications/DocLib/2022/%D7%A7%D7%98%D7%9C%D7%95%D7%92/1.%20%D7%99%D7%99%D7%A9%D7%95%D7%91%D7%99%D7%9D%20%D7%95%D7%97%D7%9C%D7%95%D7%A7%D7%95%D7%AA%20%D7%92%D7%90%D7%95%D7%92%D7%A8%D7%A4%D7%99%D7%95%D7%AA/statisticalareas_demography2024.gdb.zip
+  הלשכה המרכזית לסטטיסטיקה (הלמ"ס), מפקד האוכלוסין 2022, נתונים נבחרים לפי אזור סטטיסטי, (1.1.2027), ניתן לצפייה באתר:
+  https://www.cbs.gov.il/he/publications/LochutTlushim/2025/Selected%20data%2C%20by%20localities%20and%20statistical%20areas%20-%20the%202022%20Census.xlsx
+  מועתק ומופץ כמות שהוא – as is – על פי רישיון שימוש של הלמ"ס בכתובת אתר האינטרנט
+  https://www.cbs.gov.il/he/Pages/%D7%A8%D7%99%D7%A9%D7%99%D7%95%D7%9F-%D7%A9%D7%99%D7%9E%D7%95%D7%A9.aspx
+  Names of the areas, shortened: dictionary of statistical areas, Israel National Digital Agency. Other (Open).
+  https://data.gov.il/he/datasets/cio/data-dictionary-asset/6dcd0362-93dc-440f-86bf-ed50e96ea877
+
 Bus positions and line names
   Israeli Ministry of Transport, through Open Bus Stride of the Public Knowledge Workshop (hasadna.org.il).
   No explicit licence for these data was found.

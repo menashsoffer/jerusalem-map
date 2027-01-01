@@ -57,9 +57,8 @@ export function buildHeatGrid(
   return { cols, rows, cellM, cells, max };
 }
 
-/** Transparent at zero, light hatch where hidden, soft edges between cells. */
 /** Leaves places out of a painted grid. `minX`, `minZ`: the corner of the grid in metres. */
-export function clearPlaces(grid: HeatGrid, context: CanvasRenderingContext2D, minX: number, minZ: number, rings: readonly ArrayLike<number>[]): void {
+export function clearPlaces(grid: Pick<HeatGrid, "cols" | "rows" | "cellM">, context: CanvasRenderingContext2D, minX: number, minZ: number, rings: readonly ArrayLike<number>[]): void {
   const { width, height } = context.canvas, perX = width / (grid.cols * grid.cellM), perZ = height / (grid.rows * grid.cellM);
   context.save();
   context.globalCompositeOperation = "destination-out";
@@ -73,6 +72,7 @@ export function clearPlaces(grid: HeatGrid, context: CanvasRenderingContext2D, m
   context.restore();
 }
 
+/** Transparent at zero, light hatch where hidden, soft edges between cells. */
 export function paintHeatGrid(grid: HeatGrid, context: CanvasRenderingContext2D): void {
   const { width, height } = context.canvas;
   const cellWidth = width / grid.cols, cellHeight = height / grid.rows;
