@@ -12,6 +12,22 @@ const share = (from: number, to: number, value: number): number => Math.min(1, M
 /** Broad patches that look the same on every visit. */
 const patches = (x: number, z: number): number => 0.5 + 0.25 * Math.sin(x / 610 + Math.sin(z / 730) * 2) + 0.25 * Math.sin(z / 470 + Math.sin(x / 890) * 2.4);
 
+/** The height between the points of the grid. */
+export function heightOn({ minX, minZ, step, cols, heights }: HillsFile, x: number, z: number): number {
+  const rows = heights.length / cols, across = Math.min(cols - 1.001, Math.max(0, (x - minX) / step)), down = Math.min(rows - 1.001, Math.max(0, (z - minZ) / step));
+  const column = Math.floor(across), row = Math.floor(down), u = across - column, v = down - row, at = row * cols + column;
+  return (heights[at] * (1 - u) + heights[at + 1] * u) * (1 - v) + (heights[at + cols] * (1 - u) + heights[at + cols + 1] * u) * v;
+}
+/** How much of a town the drawing below has at a spot, 0 to 1. The same formula as in its shader. */
+export function townAt(x: number, z: number): number {
+  const fract = (value: number): number => value - Math.floor(value), cx = Math.floor(x / 420), cz = Math.floor(z / 420);
+  let [a, b, c] = [fract(cx * 0.1031), fract(cz * 0.1031), fract(cx * 0.1031)];
+  const more = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+  [a, b, c] = [a + more, b + more, c + more];
+  const speck = fract((a + b) * c), smooth = (from: number, to: number, value: number): number => { const t = share(from, to, value); return t * t * (3 - 2 * t); };
+  return (1 - smooth(2200, 5200, Math.hypot(x + 700, z - 200))) * smooth(0.35, 0.6, speck * 0.5 + 0.3);
+}
+
 export function hillsGeometry({ minX, minZ, step, cols, heights }: HillsFile): BufferGeometry {
   const rows = heights.length / cols;
   if (!Number.isInteger(rows) || rows < 2 || cols < 2 || !(step > 0)) throw new Error("The heights of the hills are not a grid.");
