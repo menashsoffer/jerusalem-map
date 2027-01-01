@@ -33,6 +33,8 @@ export interface View {
   focus(): { x: number; z: number };
   /** Where the eye stands while walking, or looks at from above, and its heading in degrees clockwise from north. `tilt`: how steeply it looks down, in radians. */
   gaze(): { x: number; z: number; heading: number; tilt: number; distance: number; isWalking: boolean };
+  /** The map alone, as it stands in this part of the stage, drawn in exactly this size. */
+  picture(width: number, height: number, part: { left: number; top: number; width: number; height: number }): HTMLCanvasElement;
   /** Starts or stops cars and people. They only move while the eye is near enough to see them. */
   setMotion(isMoving: boolean): void;
   onFrame(callback: () => void): void;
@@ -182,15 +184,19 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     pending = true;
     requestAnimationFrame(draw);
   };
+  /** Moves the centre of the picture into the part that the panel leaves open. */
+  const shiftOf = (width: number, height: number): { x: number; y: number } => {
+    const isNarrow = width <= PHONE_WIDTH_PX, share = isInStreet ? 0 : 1;
+    return { x: isNarrow ? 0 : (share * PANEL_WIDTH_PX) / 2, y: isNarrow ? share * height * 0.19 : 0 };
+  };
   const resize = (): void => {
     needsResize = false;
     renderer.setPixelRatio(sharpest * pace.scale);
     renderer.setSize(stage.clientWidth, stage.clientHeight, false);
     const width = stage.clientWidth, height = Math.max(stage.clientHeight, 1);
     camera.aspect = width / height;
-    // Moves the centre of the picture into the part that the panel leaves open.
-    const isNarrow = width <= PHONE_WIDTH_PX, share = isInStreet ? 0 : 1;
-    camera.setViewOffset(width, height, isNarrow ? 0 : (share * PANEL_WIDTH_PX) / 2, isNarrow ? share * height * 0.19 : 0, width, height);
+    const { x, y } = shiftOf(width, height);
+    camera.setViewOffset(width, height, x, y, width, height);
     refresh();
   };
   const isOutside = (x: number, z: number): boolean => {
@@ -314,6 +320,28 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     gaze: () => {
       const { x, z } = isInStreet ? camera.position : controls.target, toward = camera.getWorldDirection(new Vector3());
       return { x, z, heading: MathUtils.radToDeg(Math.atan2(toward.x, -toward.z)), tilt: Math.asin(MathUtils.clamp(-toward.y, -1, 1)), distance: camera.position.distanceTo(controls.target), isWalking: isInStreet };
+    },
+    picture: (width, height, part) => {
+      const wide = stage.clientWidth, high = Math.max(stage.clientHeight, 1), scale = width / part.width, shift = shiftOf(wide, high), copy = document.createElement("canvas");
+      renderer.setPixelRatio(1);
+      renderer.setSize(width, height, false);
+      camera.setViewOffset(wide * scale, high * scale, (shift.x + part.left) * scale, (shift.y + part.top) * scale, width, height);
+      try {
+        // Nothing moves on, but what is far or small is chosen anew for this size.
+        world.tick(0, controls.target);
+        renderer.render(scene, camera);
+        Object.assign(copy, { width, height });
+        const ink = copy.getContext("2d");
+        if (!ink) throw new Error("No canvas");
+        // In the same moment: the browser throws the drawing away after it.
+        ink.drawImage(renderer.domElement, 0, 0, width, height);
+      } finally {
+        // And the screen again at once, or it would be empty for a moment.
+        resize();
+        world.tick(0, controls.target);
+        renderer.render(scene, camera);
+      }
+      return copy;
     },
     setMotion: (next) => { isMoving = next; refresh(); },
     toStreet: ({ eye, target, pitch }) => {

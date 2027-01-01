@@ -12,7 +12,7 @@ import { withBusStreets } from "../live/busRoads";
 import { createBusFeed, fetchJson, type Feed } from "../live/busFeed";
 import { createLiveBuses, type Recording } from "../live/liveBuses";
 import type { HillsFile } from "../scene/hills";
-import { momentOf, sunHours, type HourChoice } from "../scene/moment";
+import { momentOf, shownHour, sunHours, type HourChoice } from "../scene/moment";
 import { LANDMARKS, type LandmarkName } from "../landmarks/facts";
 import type { Extent } from "../scene/surroundings";
 import { groundAt, groundRect, terrainGeometry } from "../scene/terrain";
@@ -28,6 +28,8 @@ import { fromLink, ON_FOOT_M, toLink, type Seen } from "./viewLink";
 import { shareButton } from "../ui/shareButton";
 import { createWeatherChip } from "../ui/weatherChip";
 import { createWeatherLayer } from "./weatherLayer";
+import { written } from "../ui/hourBar";
+import { createPhotoMode } from "../ui/photoMode";
 import { createSettingsMenu, PARTS, type PartId } from "../ui/settingsMenu";
 import { noticeCard, noticeList } from "../ui/noticeCard";
 import { shelterSwitch } from "../ui/shelterCard";
@@ -367,6 +369,8 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     showLayer();
   };
   view.onTap((raycaster) => {
+    // Choosing something would colour it in the picture.
+    if (photo.isOpen()) return;
     if (busLayer.tap(raycaster, () => Math.min(...([[world.solids(), BUS_BEHIND_M.stone], [[tapGround], BUS_BEHIND_M.ground]] as const).map(([things, more]) => (raycaster.intersectObjects([...things], true)[0]?.distance ?? Infinity) + more)))) return;
     if (mode === "heat" && !tour.isOpen() && areas.set) {
       // Whatever stands there, the area is what has a number. Beside all areas the tap only closes the card.
@@ -454,7 +458,12 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   parts.add({ id: "weather", build: weather.load, show: weather.show, hide: weather.hide });
   // All at the same moment, so that the cars and people are built once.
   const switchAll = (ids: Iterable<PartId>, isOn: boolean): void => { for (const id of ids) void parts.set(id, isOn); };
-  const settings = createSettingsMenu({ foot: canShare ? shareButton(urlOfView, isPhone) : null, onPart: (id, isOn) => { void parts.set(id, isOn); }, onAll: (isOn) => switchAll(PARTS.map(([id]) => id), isOn), onHour: setHour });
+  const photo = createPhotoMode({
+    draw: view.picture,
+    clock: () => written(shownHour(hour, sunHours(Date.now()))),
+  });
+  const foot = el("div", { className: "foot-row" }, el("button", { type: "button", className: "share", onclick: () => { settings.close(); photo.open(); } }, icon("camera"), "מצב צילום"), canShare ? shareButton(urlOfView, isPhone) : null);
+  const settings = createSettingsMenu({ foot, onPart: (id, isOn) => { void parts.set(id, isOn); }, onAll: (isOn) => switchAll(PARTS.map(([id]) => id), isOn), onHour: setHour });
   const showSettings = (): void => {
     settings.show(stateOf, hour, sunHours(Date.now()));
     // There is only something to stop while something goes, and trees sway too.
@@ -465,7 +474,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   parts.watch(() => { void fit(); showSettings(); rememberParts(new Set(PARTS.flatMap(([id]) => ((id === "weather" && weather.isTest ? hadWeather : isOnish(id)) ? [id] : [])))); });
   setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   need("tools").append(settings.gear, el("button", { type: "button", className: "round", ariaLabel: "מבט מהרחוב", title: "מבט מהרחוב", onclick: () => (tour.leave(), view.isWalking() ? view.leaveStreet() : view.toStreet(streetView(city, isTaken, view.focus()))) }, icon("walk")), el("button", { type: "button", className: "round", ariaLabel: "כל המפה", title: "כל המפה", onclick: view.overview }, icon("overview")), motionButton);
-  document.body.append(settings.menu, miniMap.node);
+  document.body.append(settings.menu, miniMap.node, photo.node);
   need("tools").append(weatherChip.node);
 
   document.body.append(busLayer.status);

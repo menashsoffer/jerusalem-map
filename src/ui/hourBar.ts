@@ -5,7 +5,7 @@ const DAY = 24;
 const SKY = { night: "#14263c", dawn: "#e8875a", morning: "#f6c177", pale: "#9fd7f2", day: "#6fb9e8" } as const;
 const clamp = (hour: number): number => Math.min(DAY, Math.max(0, hour));
 /** 24 is the next midnight, and is written like the first one. */
-const written = (hour: number): string => {
+export const written = (hour: number): string => {
   const minutes = Math.round((hour % DAY) * 60) % (DAY * 60);
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 };
