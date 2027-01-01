@@ -14,6 +14,8 @@ import { createLight } from "./light";
 import type { Moment } from "./moment";
 import type { Weather } from "../data/weather";
 import { createFalling, type Falling } from "./falling";
+import { createHillLights, type HillLights } from "./farLights";
+import { litShare } from "./windowLight";
 import { createFacadeSet } from "./stoneFacade";
 import { createSurroundings, type Extent } from "./surroundings";
 import { groundRect } from "./terrain";
@@ -176,7 +178,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
     } while (performance.now() < until);
   };
 
-  let moment: Moment | null = null, weather: Weather | null = null, isData = false, falling: Falling | null = null;
+  let moment: Moment | null = null, weather: Weather | null = null, isData = false, falling: Falling | null = null, hillLights: HillLights | null = null;
   const shine = (): void => {
     if (!moment) return;
     const look = weather && !isData ? lookOf(weather) : null, mood = light.show(moment, look);
@@ -187,6 +189,8 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
     surroundings.setWeather(look?.wet ?? 0, look?.snow ?? 0);
     for (const district of districts) district.setNight(night);
     renderer.toneMappingExposure = mood.exposure;
+    // Street lamps burn all night. Together with them even late at night half of the lights are on.
+    hillLights?.show(night, Math.min(1, 0.45 + litShare("home", moment.clock)), mood.density);
     if (!falling && look && look.drops + look.snow > 0) {
       falling = createFalling(quality);
       scene.add(falling.mesh);
@@ -228,6 +232,9 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
       const hills = createHills(file, surroundings.weather);
       scene.add(hills);
       scene.remove(beyond);
+      hillLights = createHillLights(file, extent.rect, quality);
+      scene.add(hillLights.points);
+      shine();
     },
     show: (next) => { moment = next; shine(); },
     showWallThings: (next) => {
@@ -275,6 +282,7 @@ export function createWorld(city: City, renderer: WebGLRenderer, quality: "high"
         for (const district of districts) district.look(camera.position, looking, reachShare, inView);
       }
       light.centre(camera.position);
+      hillLights?.setHeight(renderer.domElement.height);
       isWarming = false;
       for (const { life, city: own, first } of districts) {
         // The real buses run in the first area. Their names and times show from far away, so there everything goes on.

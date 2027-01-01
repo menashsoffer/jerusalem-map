@@ -75,7 +75,7 @@ const cardHeader = (title: string, close: () => void): HTMLElement => el("header
 export const landmarkCard = (landmark: LandmarkFacts, close: () => void): HTMLElement =>
   el("article", { className: "card" }, cardHeader(landmark.title, close), landmarkFacts(landmark));
 
-export interface CardActions { /** Set when a landmark stands in for the building. */ landmark: LandmarkFacts | null; /** What the city runs in this building. */ service: string | null; isOnRoute: boolean; toggleRoute: () => void; close: () => void }
+export interface CardActions { /** Set when a landmark stands in for the building. */ landmark: LandmarkFacts | null; /** What the city runs in this building. */ service: string | null; isOnRoute: boolean; toggleRoute: () => void; /** Sends this view to somebody. */ share: HTMLElement | null; close: () => void }
 
 export function buildingCard(building: Building, record: DemoRecord, actions: CardActions): HTMLElement {
   const isMapped = building.floorsFrom === "mapped";
@@ -95,5 +95,5 @@ export function buildingCard(building: Building, record: DemoRecord, actions: Ca
       figure("shop", "עסקים", record.activeBusinesses ? String(record.activeBusinesses.value) : null, demoNote(record.activeBusinesses))),
     el("p", { className: "facts" }, `שטח קו המתאר: ${number(building.areaM2)} מ״ר · ${building.outlineByMachine ? "זיהוי אוטומטי, Microsoft" : "OpenStreetMap"}`, ...(actions.landmark ? [] : [el("br"), `גובה במפה: ${height}`])),
     el("button", { className: actions.isOnRoute ? "wide on" : "wide", type: "button", onclick: actions.toggleRoute },
-      icon(actions.isOnRoute ? "check" : "plus"), actions.isOnRoute ? "במסלול הסוקרים" : "הוספה למסלול הסוקרים"));
+      icon(actions.isOnRoute ? "check" : "plus"), actions.isOnRoute ? "במסלול הסוקרים" : "הוספה למסלול הסוקרים"), actions.share);
 }

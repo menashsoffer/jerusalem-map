@@ -80,7 +80,7 @@ const MIRRORS = 4;
 const DEPTH_M = 760;
 
 export interface Light {
-  show(moment: Moment, weather: WeatherLook | null): { night: number; exposure: number; air: string };
+  show(moment: Moment, weather: WeatherLook | null): { night: number; exposure: number; air: string; density: number };
   /** Less haze, so that the colours of a data layer stay readable. */
   clear(isData: boolean): void;
   /** Keeps the shadows sharp around the place being looked at. */
@@ -137,7 +137,7 @@ export function createLight(scene: Scene, renderer: WebGLRenderer, shadowSize: n
       fog.color.set(mood.haze);
       fog.near = mood.density;
       fog.far = Math.sign(fog.far) * mood.falloffM;
-      return { night: mood.night, exposure: mood.exposure, air: mood.haze };
+      return { night: mood.night, exposure: mood.exposure, air: mood.haze, density: mood.density };
     },
     clear: (isData) => { fog.far = Math.abs(fog.far) * (isData ? -1 : 1); },
     follow: (target, eye) => {

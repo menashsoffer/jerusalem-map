@@ -23,6 +23,8 @@ import { buildingCard, buildingTitle, landmarkCard } from "../ui/buildingCard";
 import { el, icon, need, type IconName } from "../ui/dom";
 import { cleanedAgo, findingsPanel, heatPanel, introPanel, routePanel, servicesPanel, type FoundItem, type HeatKind, type ServiceLayers } from "../ui/panels";
 import { searchBox } from "../ui/search";
+import { fromLink, ON_FOOT_M, toLink, type Seen } from "./viewLink";
+import { shareButton } from "../ui/shareButton";
 import { createWeatherChip } from "../ui/weatherChip";
 import { createWeatherLayer } from "./weatherLayer";
 import { createSettingsMenu, PARTS, type PartId } from "../ui/settingsMenu";
@@ -40,7 +42,7 @@ import { createOverlays } from "./overlays";
 import { createParts, type State } from "./parts";
 import { createShelterLayer, densest } from "./shelterLayer";
 import { planSurvey, suggestStops, surveyStart, type Survey } from "./survey";
-import { streetView } from "./streetView";
+import { standNear, streetView } from "./streetView";
 import { createWalkPad } from "../ui/walkPad";
 import { createView, WALK_EDGE_M } from "./view";
 
@@ -105,6 +107,12 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const services: ServiceLayers = { cleaning: true, kindergarten: true, daycare: false };
 
   const replan = (): void => { survey = chosen.size > 0 ? planSurvey(city, chosen) : null; };
+  /** A page inside another page has an address that opens nothing for anybody else. */
+  const canShare = location.protocol.startsWith("http") && window.parent === window;
+  const urlOfView = (): string => {
+    const { x, z, heading, tilt, distance, isWalking } = view.gaze();
+    return location.href.replace(/[?#].*$/, "") + toLink({ x, z, distance: isWalking ? 1 : Math.max(distance, ON_FOOT_M + 1), yaw: (heading * Math.PI) / 180, tilt, building: selected === null ? undefined : city.buildings[selected].id, light: hour });
+  };
   const select = (index: number | null, fly = false): void => {
     tour.leave();
     selected = index;
@@ -209,7 +217,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     const landmark = index === null ? undefined : plan.replaced.get(index), holy = index === null ? undefined : plan.holyPlace.get(index);
     panel.replaceChildren(index === null ? modePanel() : holy ? landmarkCard(LANDMARKS[holy], () => select(null)) : buildingCard(city.buildings[index], demo.records[index], {
       landmark: landmark ? LANDMARKS[landmark] : null,
-      service: place ? `${place.name} · ${place.children} ילדים (דמה)` : null, isOnRoute: chosen.has(index), toggleRoute: () => toggleStop(index), close: () => select(null),
+      service: place ? `${place.name} · ${place.children} ילדים (דמה)` : null, isOnRoute: chosen.has(index), toggleRoute: () => toggleStop(index), share: canShare ? shareButton(urlOfView, isPhone) : null, close: () => select(null),
     }));
     panel.scrollTop = 0;
   };
@@ -408,7 +416,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   parts.add({ id: "weather", build: weather.load, show: weather.show, hide: weather.hide });
   // All at the same moment, so that the cars and people are built once.
   const switchAll = (ids: Iterable<PartId>, isOn: boolean): void => { for (const id of ids) void parts.set(id, isOn); };
-  const settings = createSettingsMenu({ onPart: (id, isOn) => { void parts.set(id, isOn); }, onAll: (isOn) => switchAll(PARTS.map(([id]) => id), isOn), onHour: setHour });
+  const settings = createSettingsMenu({ foot: canShare ? shareButton(urlOfView, isPhone) : null, onPart: (id, isOn) => { void parts.set(id, isOn); }, onAll: (isOn) => switchAll(PARTS.map(([id]) => id), isOn), onHour: setHour });
   const showSettings = (): void => {
     settings.show(stateOf, hour);
     // There is only something to stop while something goes, and trees sway too.
@@ -442,6 +450,23 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   showSettings();
   setMode("info");
   view.overview();
+  /** A view that somebody sent. Its light is only for this visit. An area that is still on its way takes it up again, unless the person has moved on. */
+  let sent: Seen | null = null;
+  const open = ({ x, z, distance, yaw, tilt, building, light: sentHour }: Seen): void => {
+    if (sentHour && sentHour !== hour) { hour = sentHour; light(); showSettings(); }
+    const index = building === undefined ? -1 : city.buildings.findIndex(({ id }) => id === building);
+    select(index >= 0 ? index : null);
+    const inside = keepInside(land.grounds, x, z, WALK_EDGE_M), isOnMap = inside.x === x && inside.z === z;
+    const spot = distance <= ON_FOOT_M && isOnMap ? standNear((toX, toZ, margin) => { const held = keepInside(land.grounds, toX, toZ, WALK_EDGE_M); return held.x !== toX || held.z !== toZ || isTaken(toX, toZ, margin); }, x, z) : null;
+    if (spot) view.toStreet({ eye: spot, target: { x: spot.x + Math.sin(yaw) * 20, z: spot.z - Math.cos(yaw) * 20 }, pitch: -tilt });
+    // Nobody can stand there, or not yet: then from above it.
+    else if (distance <= ON_FOOT_M) view.see(x, z, 90, yaw, 0.7);
+    else view.see(x, z, distance, yaw, tilt);
+  };
+  const openSent = (): void => { sent = fromLink(location.hash); if (sent) open(sent); };
+  for (const own of ["pointerdown", "wheel", "keydown"]) addEventListener(own, () => { sent = null; }, { capture: true, passive: true });
+  addEventListener("hashchange", openSent);
+  openSent();
   // An address that asks for made-up weather shows it without a press.
   switchAll(new Set<PartId>([...readChoices(), ...(weather.isTest ? ["weather" as const] : [])]), true);
 
@@ -459,6 +484,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     if (areas.chosen) overlays.selectArea(areas.chosen);
     // The counts in the panel of the mode have grown. A card that is open stays as it is.
     if (!isBusy()) showPanel();
+    if (sent) open(sent);
   };
   return { addArea, addHills };
 }
