@@ -16,6 +16,8 @@ const toLinear = (red: number, green: number, blue: number): Rgb => {
 };
 export const FLAGGED: Rgb = toLinear(255, 74, 56);
 export const QUIET: Rgb = toLinear(226, 222, 214);
+/** Buildings that a notice rests on: where the calls came from, or the kindergarten. Red stays for a building with a contradiction. */
+export const NOTICED: Rgb = toLinear(92, 160, 238);
 const HIDDEN: Rgb = toLinear(170, 170, 170);
 
 const CONFIDENCE_ORDER = { high: 0, medium: 1, low: 2 } as const;

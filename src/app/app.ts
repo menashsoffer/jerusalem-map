@@ -7,6 +7,7 @@ import { joinCity } from "../data/joinCity";
 import { dataFile, insidePage } from "../data/pageFiles";
 import { createRoofFinder } from "../data/roofs";
 import type { RuleId } from "../findings/findContradictions";
+import { findNotices, type Notice } from "../findings/notices";
 import { withBusStreets } from "../live/busRoads";
 import { createBusFeed, fetchJson, type Feed } from "../live/busFeed";
 import { createLiveBuses, type Recording } from "../live/liveBuses";
@@ -28,6 +29,7 @@ import { shareButton } from "../ui/shareButton";
 import { createWeatherChip } from "../ui/weatherChip";
 import { createWeatherLayer } from "./weatherLayer";
 import { createSettingsMenu, PARTS, type PartId } from "../ui/settingsMenu";
+import { noticeCard, noticeList } from "../ui/noticeCard";
 import { shelterSwitch } from "../ui/shelterCard";
 import { fitDistance, looksAlong, pictureOf, type Screen } from "../tour/fit";
 import { findStories, type Spot, type Step } from "../tour/stories";
@@ -36,7 +38,8 @@ import { createBusLayer } from "./busLayer";
 import { keepChoices as rememberParts, keepHour, readChoices, readHour } from "./choices";
 import { createAreaLayer } from "./areaLayer";
 import { createLabels, type Label } from "./labels";
-import { FLAGGED, HEAT_CELL_M, heatLayer, hideBelow, listFindings, QUIET } from "./layers";
+import { FLAGGED, HEAT_CELL_M, heatLayer, hideBelow, listFindings, NOTICED, QUIET } from "./layers";
+import { factAbout, fewOfEach, noticeFacts } from "./noticeFacts";
 import { cityNames } from "./names";
 import { createOverlays } from "./overlays";
 import { createParts, type State } from "./parts";
@@ -52,6 +55,8 @@ const MODES: Record<Mode, readonly [IconName, string]> = {
 };
 const STREET_TAP_M = 9;
 const DEFAULT_STOPS = 10;
+/** Near enough to read one place. Calls come from 150 m around it, and need more room. */
+const NOTICE_M = 230, NOTICE_CALLS_M = 420;
 const WALK_NAMES_M = 110;
 const BUS_VIEW_M = 170;
 const FOLLOW_SUN_MS = 60_000;
@@ -85,7 +90,9 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     const made = createDemoCity(city), kept = { ...made, places: made.places.filter(({ building }) => world.plan.isCounted(building)) };
     return { demo: kept, found: listFindings(city, kept).filter(({ index }) => world.plan.isCounted(index)) };
   };
-  let { demo, found } = invent();
+  let { demo, found } = invent(), noticed: readonly Notice[] | null = null, notice: Notice | null = null;
+  /** Worked out when somebody first looks, not while the map opens. */
+  const allNotices = (): readonly Notice[] => (noticed ??= fewOfEach(findNotices(noticeFacts(city, demo, plan.isCounted), 60), 5, 2));
   const overlays = createOverlays(world.scene, city);
   // Outlines that went into a landmark, such as the one in the opening of the New Gate, must not stop anyone.
   const { plan } = world, findRoofs = (): ReturnType<typeof createRoofFinder> => createRoofFinder(city.buildings.filter((_, index) => !plan.open.has(index)));
@@ -153,6 +160,21 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
       () => button.replaceChildren(icon("check"), "הרשימה הועתקה"), () => button.replaceChildren("ההעתקה לא הצליחה"));
   };
 
+  /** The things of one sort that the open notice rests on. */
+  const about = (...kinds: ReturnType<typeof factAbout>["kind"][]): number[] => [...new Set((notice?.evidence ?? []).map(factAbout).filter(({ kind }) => kinds.includes(kind)).map(({ index }) => index))];
+  const openNotice = (next: Notice): void => {
+    closeCards();
+    selected = null;
+    overlays.select(null);
+    notice = next;
+    showLayer();
+    showPanel();
+    view.flyTo(next.x, next.z, next.topics.includes("calls") ? NOTICE_CALLS_M : NOTICE_M);
+  };
+  const noticeView = (): HTMLElement | null => notice && noticeCard(notice, {
+    streets: [...new Set(about("street").map((index) => city.lines[index].name).filter((name) => name !== null))],
+    kindergartens: about("place").map((index) => demo.places[index].name), buildings: about("calls", "contradiction").length,
+  }, () => { closeCards(); showPanel(); });
   const pins = (): Label[] => {
     if (mode === "route" && survey) {
       const start = surveyStart(city);
@@ -166,6 +188,10 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
         }),
       ];
     }
+    if (notice) return about("place").map((index): Label => {
+      const { name, x, z, kind, building } = demo.places[index];
+      return { text: name, x, z, kind, reach: Infinity, y: groundAt(city.terrain, x, z) + city.buildings[building].height + 5 };
+    });
     const spots = tourSpots.map(({ x, z, text }): Label => ({ text, x, z, y: groundAt(city.terrain, x, z) + 22, kind: "stop", reach: Infinity }));
     if (mode !== "services" && !isTourWithPlaces) return spots;
     // Short signs in the tour, so that more of them fit.
@@ -178,14 +204,15 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const showLayer = (): void => {
     // Real numbers by area take the place of the made-up heat, and then no building has a colour of its own.
     const real = mode === "heat" && !tour.isOpen() ? areas.set : null, layer = mode === "heat" && !real ? heatLayer(city, demo, heat, plan.isCounted) : null;
-    const flagged = new Set(mode === "findings" ? found.filter((item) => !rule || item.finding.rule === rule).map((item) => item.index) : []);
-    const colourOf = layer?.colourOf ?? (real ? () => QUIET : mode === "findings" ? (index: number) => (flagged.has(index) ? FLAGGED : QUIET) : null);
+    const callers = new Set([...about("calls"), ...about("place").map((index) => demo.places[index].building)]), flagged = new Set(notice ? about("contradiction") : mode === "findings" ? found.filter((item) => !rule || item.finding.rule === rule).map((item) => item.index) : []);
+    const colourOf = layer?.colourOf ?? (real ? () => QUIET : mode === "findings" ? (index: number) => (flagged.has(index) ? FLAGGED : callers.has(index) ? NOTICED : QUIET) : null);
     world.paint(colourOf);
     world.clearAir(mode === "heat" || mode === "findings");
     world.showWallThings(mode !== "heat" && mode !== "findings");
     if (real) overlays.showAreas(real, AREA_LOOK[real.layer].steps, NO_NUMBER);
     else overlays.showHeat(layer?.grid ?? null);
-    overlays.showCleaning(mode === "services" && services.cleaning ? demo.cleaning : null);
+    const streets = new Set(about("street"));
+    overlays.showCleaning(streets.size > 0 ? demo.cleaning.map((cleaning, index) => (streets.has(index) ? cleaning : null)) : mode === "services" && services.cleaning ? demo.cleaning : null);
     overlays.showRoute(mode === "route" && survey ? survey.lines : tourLines);
     labels.setPins(pins());
     heatMax = layer?.grid.max ?? 0;
@@ -197,7 +224,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
       case "info": return introPanel({
         buildings: new Set(city.buildings.map((building) => building.id.split("/")[0])).size, findings: found.length, mappedFloors: city.buildings.filter((building) => building.floorsFrom === "mapped").length,
       }, () => tour.start());
-      case "findings": return findingsPanel(found, rule, {
+      case "findings": return findingsPanel(found, rule, noticeList(allNotices(), openNotice), {
         filter: (next) => { rule = next; showLayer(); showPanel(); }, open: (index) => select(index, true), toRoute: () => suggest(DEFAULT_STOPS),
       });
       case "heat": return heatPanel(areas.set ? null : heat, heatMax, HEAT_CELL_M, hideBelow(heat), heatMissing, (kind) => { heat = kind; areas.off(); showLayer(); showPanel(); }, areaSwitch(areas.layer, areas.state, areas.set, areas.press));
@@ -210,7 +237,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const showPanel = (): void => {
     const step = tour.card();
     if (step) { panel.replaceChildren(step); panel.scrollTop = 0; return; }
-    const index = selected, moving = busLayer.card(), card = moving ?? shelters.card() ?? areas.card();
+    const index = selected, moving = busLayer.card(), card = moving ?? shelters.card() ?? areas.card() ?? noticeView();
     document.body.classList.toggle("has-card", index !== null || card !== null);
     if (card) { panel.replaceChildren(card); if (!moving) panel.scrollTop = 0; return; }
     const place = demo.places.find((candidate) => candidate.building === index);
@@ -333,7 +360,12 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     showPanel();
     view.refresh();
   };
-  const closeCards = (): void => { busLayer.close(); shelters.close(); areas.close(); };
+  const closeCards = (): void => {
+    busLayer.close(); shelters.close(); areas.close();
+    if (!notice) return;
+    notice = null;
+    showLayer();
+  };
   view.onTap((raycaster) => {
     if (busLayer.tap(raycaster, () => Math.min(...([[world.solids(), BUS_BEHIND_M.stone], [[tapGround], BUS_BEHIND_M.ground]] as const).map(([things, more]) => (raycaster.intersectObjects([...things], true)[0]?.distance ?? Infinity) + more)))) return;
     if (mode === "heat" && !tour.isOpen() && areas.set) {
@@ -475,7 +507,10 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     world.addArea(area);
     Object.assign(city, joinCity(city, area));
     land.grounds.push(groundRect(area.terrain));
+    // Its numbers may have changed with the larger map.
+    if (notice) { closeCards(); showPanel(); }
     ({ demo, found } = invent());
+    noticed = null;
     roofAt = findRoofs();
     tapGround.geometry.dispose();
     tapGround.geometry = terrainGeometry(city.terrain);
