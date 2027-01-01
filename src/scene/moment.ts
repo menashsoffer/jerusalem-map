@@ -48,10 +48,15 @@ export function readChoice(text: string): HourChoice | null {
   if (text === "now" || text === "day" || text === "sunset" || text === "night") return text;
   return /^\d{1,2}(\.(25|5|75))?$/.test(text) && Number(text) <= 24 ? Number(text) : null;
 }
+/** That hour of today in Jerusalem. On the two days a year when the clocks change there, the hours between are one more or one fewer. */
+function todayAt(hour: number, now: number): number {
+  const guess = now + (hour - hourOf(now)) * 3_600_000, off = ((hour - hourOf(guess) + 36) % 24) - 12;
+  return guess + off * 3_600_000;
+}
 const ramp = (from: number, to: number, value: number): number => Math.min(1, Math.max(0, (value - from) / (to - from)));
 
 export function momentOf(choice: HourChoice, now: number): Moment {
-  if (typeof choice === "number") return momentOf("now", now + (choice - hourOf(now)) * 3_600_000);
+  if (typeof choice === "number") return momentOf("now", todayAt(choice, now));
   if (choice !== "now") return FIXED[choice];
   const { azimuth, height, day, sunset, night } = sunAt(now);
   // The sun fades out while it sets. Only then does the moonlight come, from its own side, so that no shadow jumps.

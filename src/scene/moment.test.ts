@@ -28,6 +28,16 @@ describe("the light of a moment", () => {
     expect(momentOf(12, Date.parse("2026-12-31T22:30Z")).mix.day).toBe(1);
     expect(momentOf(24, Date.parse("2026-12-31T10:00Z"))).toMatchObject({ clock: 0, mix: { night: 1 } });
   });
+  it("also knows the days when the clocks change in Israel", () => {
+    for (const day of ["2027-03-26", "2027-10-31"]) for (const now of ["T00:30Z", "T10:00Z", "T20:30Z"]) for (const hour of [0, 1, 4, 12, 18, 23.75, 24]) {
+      const ms = Date.parse(day + now), moment = momentOf(hour, ms);
+      expect(moment.clock, `${day}${now} ${hour}`).toBe(hour % 24);
+    }
+    // Before the change of that night, looking ahead to the evening: the sun is still up at 18:00 summer time.
+    const ahead = momentOf(18, Date.parse("2027-03-25T22:30Z"));
+    expect(ahead.from[0]).toBeCloseTo(266, 0);
+    expect(ahead.mix.day).toBeGreaterThan(0.95);
+  });
   it("stands on the bar where the light is", () => {
     const sun = sunHours(Date.parse("2026-12-31T10:30Z"));
     expect(sun.clock).toBe(12.5);

@@ -401,15 +401,16 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   // A finger on the bar asks more often than pictures are drawn.
   const setHour = (next: HourChoice): void => {
     hour = next;
+    // Kept here and not later: a link that opens meanwhile brings a light that is not this person's choice.
+    keepHour(next);
     asked ||= requestAnimationFrame(() => {
       asked = 0;
-      keepHour(hour);
       light();
       showSettings();
     });
   };
-  // The real light moves on by itself. A page that was hidden catches up when somebody comes back to it.
-  const followSun = (): void => { if (hour === "now" && !document.hidden) { light(); showSettings(); } };
+  // The real light moves on by itself, and after midnight a chosen hour is one of the new day. A page that was hidden catches up when somebody comes back to it.
+  const followSun = (): void => { if ((hour === "now" || typeof hour === "number") && !document.hidden) { light(); showSettings(); } };
   setInterval(followSun, FOLLOW_SUN_MS);
   document.addEventListener("visibilitychange", followSun);
   const motionButton = el("button", { type: "button", className: "round" });
