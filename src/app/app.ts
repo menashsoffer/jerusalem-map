@@ -314,7 +314,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
     return true;
   };
   const busLayer = createBusLayer(buses, {
-    labels, isPhone, groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, wait: () => feed.wait(),
+    labels, isPhone, view, groundAt: (x, z) => groundAt(city.terrain, x, z), refresh: view.refresh, wait: () => feed.wait(),
     onChange: () => { tour.leave(); selected = null; shelters.close(); areas.close(); overlays.select(null); showPanel(); },
     onPress: ({ x, z }) => { if (!view.isWalking()) view.flyTo(x, z, BUS_VIEW_M, true); },
   });

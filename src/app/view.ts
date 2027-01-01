@@ -7,6 +7,7 @@ import type { World } from "../scene/world";
 import type { WalkPad } from "../ui/walkPad";
 import { planArc, type Arc, type Pose } from "./arc";
 import { createPace } from "./pace";
+import { createRide, type Moving, type Ride } from "./ride";
 import type { StreetView } from "./streetView";
 import { createWalk } from "./walk";
 
@@ -24,6 +25,10 @@ export interface View {
   toStreet(view: StreetView): void;
   /** Rises from the street to the map above it. */
   leaveStreet(): void;
+  /** Goes along behind something that drives, until a hand takes the map, `endRide` is called or `where` has had no answer for some seconds. */
+  ride(where: () => { x: number; z: number; turn: number } | null, onEnd: () => void): void;
+  endRide(): void;
+  isRiding(): boolean;
   isWalking(): boolean;
   focus(): { x: number; z: number };
   /** Where the eye stands while walking, or looks at from above, and its heading in degrees clockwise from north. `tilt`: how steeply it looks down, in radians. */
@@ -47,6 +52,10 @@ const isPhone = matchMedia("(max-width: 820px), (pointer: coarse)").matches;
 /** Two pictures of a 72 Hz screen still fit in. */
 const PHONE_FRAME_MS = 27;
 const TAP_SLOP_PX = 8;
+/** Free room beside an eye that rides. With more, a wall close to the road would lift it to the roof. */
+const RIDE_BESIDE_M = 0.2;
+/** As far ahead as the eye looks for the street in front of it. */
+const RIDE_AHEAD_M = 90;
 /** Below about 28 pictures a second (23 on a phone) the map gives up sharpness and then far details. */
 const STEADY_FRAME_MS = isPhone ? 36 : 30;
 /** Match the layout in styles.css. */
@@ -74,6 +83,8 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   const frameCallbacks: (() => void)[] = [];
   let isMoving = false, pending = false, needsResize = false, lastDraw = 0, flight: { from: Vector3; to: Vector3; eyeFrom: Vector3; eyeTo: Vector3; start: number; arc?: Arc; arrive?: () => void } | null = null;
   let lastFrame = 0, isSteady = false;
+  /** `arc`: the way over the houses to where the ride was at first, `seconds` after it began. */
+  let riding: { ride: Ride; where: Parameters<View["ride"]>[0]; onEnd: () => void; arc: Arc; first: Pose; seconds: number } | null = null;
   const sharpest = Math.min(devicePixelRatio, 2), pace = createPace(STEADY_FRAME_MS, Math.min(1, 1 / sharpest));
 
   /** Over the houses and not through them, from where the eye is to where it will be. `pitch`: where a walker will look, if not at `to`. */
@@ -139,6 +150,8 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     if (walk.isOn()) {
       if (walk.step(passed)) refresh();
       controls.target.copy(walk.ahead);
+    } else if (riding) {
+      fitLimits();
     } else if (flight?.arc) {
       // The way is planned. The limits that keep a hand from leading the eye astray would bend it.
       fitLimits();
@@ -148,6 +161,8 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     }
     camera.updateMatrixWorld();
     world.tick(seconds, controls.target);
+    // After the buses have moved, or the one in front would tremble.
+    if (riding) stepRide(passed);
     const isBuilding = world.isBuilding();
     renderer.render(scene, camera);
     frameCallbacks.forEach((callback) => callback());
@@ -210,20 +225,77 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     controls.target.copy(target);
     camera.lookAt(target);
   };
+  const onGround = (bus: ReturnType<Parameters<View["ride"]>[0]>): Moving | null => bus && { ...bus, y: groundAt(land.terrain, bus.x, bus.z) };
+  /** The way over the houses from the eye to where the ride goes on. */
+  const wayTo = (ride: Ride): { arc: Arc; first: Pose; seconds: number } => {
+    const first = { ...ride.eye }, eyeTo = new Vector3(first.x, first.y, first.z);
+    return { arc: arcTo(eyeTo, eyeTo.clone().add(new Vector3(Math.cos(first.yaw), 0, Math.sin(first.yaw))), first.pitch), first, seconds: 0 };
+  };
+  const isInCity = ({ x, z }: Vector3): boolean => {
+    const inside = keepInside(land.grounds, x, z, EDGE_M);
+    return inside.x === x && inside.z === z;
+  };
+  const stepRide = (passed: number): void => {
+    if (!riding) return;
+    const bus = riding.where(), state = riding.ride.step(onGround(bus), passed);
+    if (state === "over") { leaveRide(); return; }
+    if (state === "leap") Object.assign(riding, wayTo(riding.ride)); else riding.seconds += passed;
+    const { ride, arc, first, seconds } = riding, share = arc.seconds === 0 ? 1 : Math.min(1, seconds / arc.seconds);
+    let { x, y, z, yaw, pitch } = ride.eye;
+    if (share < 1) {
+      // The bus drives on while the eye comes down, so the end of the way moves along with it.
+      const way = arc.at(share), part = ease(share);
+      x = way.x + (x - first.x) * part;
+      y = way.y + (y - first.y) * part;
+      z = way.z + (z - first.z) * part;
+      yaw = way.yaw + Math.atan2(Math.sin(yaw - first.yaw), Math.cos(yaw - first.yaw)) * part;
+      pitch = way.pitch + (pitch - first.pitch) * part;
+    }
+    const before = camera.position.clone(), flat = Math.cos(pitch);
+    camera.position.set(x, y, z);
+    // Looks at the street in front of it, so that a hand that takes over turns the map around a place on the ground.
+    let away = 12;
+    while (away < RIDE_AHEAD_M && y + Math.sin(pitch) * away > groundAt(land.terrain, x + Math.cos(yaw) * flat * away, z + Math.sin(yaw) * flat * away) + 3) away += 2;
+    controls.target.set(x + Math.cos(yaw) * flat * away, y + Math.sin(pitch) * away, z + Math.sin(yaw) * flat * away);
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld();
+    controls.enabled = share === 1 && isInCity(controls.target);
+    // Behind a bus that stands while the map is paused nothing has to be drawn.
+    if (share < 1 || !bus || before.distanceTo(camera.position) > 0.002) refresh();
+  };
+  /** Rises from a ride to the map above it. */
+  const leaveRide = (): void => {
+    const back = camera.position.clone().sub(controls.target).normalize(), { x, z } = keepInside(land.grounds, camera.position.x, camera.position.z, EDGE_M);
+    back.y = 0.62;
+    moveTo(x, z, 260, back);
+  };
+  const endRide = (): void => {
+    if (!riding) return;
+    // On the way to the bus, or at the edge of the map, the place that the eye looks at is none that a hand could turn the map around.
+    if (!controls.enabled) { leaveRide(); return; }
+    const { onEnd } = riding;
+    riding = null;
+    settle();
+    onEnd();
+    refresh();
+  };
   const moveTo = (x: number, z: number, distance: number, direction: Vector3): void => {
     // On from a planned way too: its target hangs in the air, and only another planned way leads down from there.
-    const isPlanned = isInStreet || flight?.arc !== undefined;
+    const isPlanned = isInStreet || riding !== null || flight?.arc !== undefined;
+    const ended = riding;
+    riding = null;
     setInStreet(false);
     // For these two seconds no hand can take over: in the middle there is nothing below the eye to turn around.
     controls.enabled = !isPlanned;
     const to = new Vector3(x, groundAt(land.terrain, x, z) + 6, z);
     const eyeTo = to.clone().addScaledVector(direction.normalize(), distance);
     flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), ...(isPlanned ? { arc: arcTo(eyeTo, to), arrive: () => { controls.enabled = true; } } : {}) };
+    ended?.onEnd();
     refresh();
   };
 
   controls.addEventListener("change", refresh);
-  controls.addEventListener("start", () => { flight = null; });
+  controls.addEventListener("start", () => { flight = null; endRide(); });
   new ResizeObserver(() => { needsResize = true; refresh(); }).observe(stage);
   resize();
 
@@ -241,6 +313,9 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     },
     setMotion: (next) => { isMoving = next; refresh(); },
     toStreet: ({ eye, target, pitch }) => {
+      const ended = riding;
+      riding = null;
+      ended?.onEnd();
       if (!isInStreet) settle();
       const to = new Vector3(target.x, groundAt(land.terrain, target.x, target.z) + 2.4, target.z), eyeTo = new Vector3(eye.x, groundAt(land.terrain, eye.x, eye.z) + EYE_LEVEL_M, eye.z);
       flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0), arc: arcTo(eyeTo, to, pitch ?? 0) };
@@ -262,6 +337,19 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
       back.y = 0.62;
       moveTo(camera.position.x, camera.position.z, 260, back);
     },
+    ride: (where, onEnd) => {
+      const bus = onGround(where());
+      if (!bus || isInStreet) return;
+      endRide();
+      settle();
+      flight = null;
+      // The ride begins behind the bus at once, and the eye flies there over the houses.
+      const ride = createRide(bus, (x, z) => groundAt(land.terrain, x, z), (x, z) => roofAt(x, z, RIDE_BESIDE_M));
+      riding = { ride, where, onEnd, ...wayTo(ride) };
+      controls.enabled = false;
+      refresh();
+    },
+    endRide, isRiding: () => riding !== null,
     isWalking: () => isInStreet,
     flyTo: (x, z, distance = 260, isSeen = false, axis = undefined) => {
       const direction = camera.position.clone().sub(controls.target).normalize();
