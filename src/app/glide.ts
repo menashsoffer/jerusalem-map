@@ -23,14 +23,22 @@ export interface Glide {
 }
 
 export const MIN_ABOVE_M = 12, MAX_ABOVE_M = 600;
-const ROOF_CLEAR = 6, PITCH_MAX = (15 * Math.PI) / 180, PITCH_MIN = (-80 * Math.PI) / 180;
+/** Over the outline of a roof. The ridge of tiles reaches up to 4.5 m above it. */
+const ROOF_CLEAR = 9, ENTER_CLEAR = ROOF_CLEAR - 0.9;
+/** A step in the ground, such as the edge of the Temple Mount, lifts the eye softly. Nearer than this it never comes. */
+const LEAST_ABOVE = 8;
+const PITCH_MAX = (15 * Math.PI) / 180, PITCH_MIN = (-80 * Math.PI) / 180;
 const TURN_RATE = 1.35, CLIMB_RATE = 32, MAX_RISE = 55, MAX_SINK = 40;
 /** How fast the speed follows the hand, the climb its goal, and the speed of the climb its own. */
 const EASE_MOVE = 8, EASE_LIFT = 4.2, EASE_CLIMB = 14;
 const REST_SPEED = 0.05, REST_RISE = 0.08;
 const MAX_STEP = 0.1, SUBSTEP = 1 / 120;
 /** Roofs are looked for along the coming seconds and to both sides of the way. */
-const LOOK_SECONDS = 4.6, LOOK_LEAST_M = 30, LOOK_SAMPLES = 24, SIDES_M = [0, 10, -10] as const;
+const LOOK_SECONDS = 4.6, LOOK_LEAST_M = 30, SIDES_M = [0, 10, -10] as const;
+/** Near the eye in steps that no tower slips through, farther away in wider ones. */
+const NEAR_SAMPLES = 12, NEAR_STEP_M = 2.5, FAR_SAMPLES = 14;
+/** What once stopped the eye is remembered this long. */
+const STOPPED_S = 1;
 
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
 const ease = (rate: number, seconds: number): number => 1 - Math.exp(-rate * seconds);
@@ -39,14 +47,18 @@ const cruiseAt = (above: number): number => 13.6 + clamp((above - MIN_ABOVE_M) /
 
 export const createGlide = (air: Air): Glide => {
   const eye: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
-  let speedX = 0, speedZ = 0, climb = 0, wantedAbove = 60;
+  let speedX = 0, speedZ = 0, climb = 0, wantedAbove = 60, stoppedBy = -Infinity, stoppedFor = 0;
+  const roofAt = (x: number, z: number): number => air.roofAt(x, z) ?? -Infinity;
 
   /** The level that is safe over everything along the coming way. */
   const roofFloor = (dirX: number, dirZ: number, reach: number): number => {
     let floor = -Infinity;
-    for (let i = 0; i <= LOOK_SAMPLES; i++) {
-      const away = (reach * i) / LOOK_SAMPLES, x = eye.x + dirX * away, z = eye.z + dirZ * away;
-      for (const side of SIDES_M) floor = Math.max(floor, (air.roofAt(x - dirZ * side, z + dirX * side) ?? -Infinity) + ROOF_CLEAR);
+    const near = NEAR_SAMPLES * NEAR_STEP_M;
+    for (let i = 0; i <= NEAR_SAMPLES + FAR_SAMPLES; i++) {
+      const away = i <= NEAR_SAMPLES ? i * NEAR_STEP_M : near + ((reach - near) * (i - NEAR_SAMPLES)) / FAR_SAMPLES;
+      if (away > reach) break;
+      const x = eye.x + dirX * away, z = eye.z + dirZ * away;
+      for (const side of SIDES_M) floor = Math.max(floor, roofAt(x - dirZ * side, z + dirX * side) + ROOF_CLEAR);
     }
     return floor;
   };
@@ -55,7 +67,7 @@ export const createGlide = (air: Air): Glide => {
     eye,
     start: (next) => {
       Object.assign(eye, { x: next.x, y: next.y, z: next.z, yaw: next.yaw, pitch: clamp(next.pitch, PITCH_MIN, PITCH_MAX) });
-      speedX = speedZ = climb = 0;
+      speedX = speedZ = climb = stoppedFor = 0;
       wantedAbove = clamp(next.y - air.groundAt(next.x, next.z), MIN_ABOVE_M, MAX_ABOVE_M);
     },
     look: (yaw, pitch) => {
@@ -76,6 +88,7 @@ export const createGlide = (air: Air): Glide => {
       // Where the hand leads, or where the eye still drifts. An eye that rests over a street stays there, also beside a tower.
       const wayX = Math.cos(eye.yaw) * forward - Math.sin(eye.yaw) * right, wayZ = Math.sin(eye.yaw) * forward + Math.cos(eye.yaw) * right, way = Math.hypot(wayX, wayZ), moving = Math.hypot(speedX, speedZ);
       const [dirX, dirZ, reach] = way > 0.02 ? [wayX / way, wayZ / way, Math.max(LOOK_LEAST_M, Math.max(moving, cruise * way) * LOOK_SECONDS)] : moving > 0.4 ? [speedX / moving, speedZ / moving, moving] : [0, 0, 0];
+      stoppedFor = way > 0.02 ? Math.max(0, stoppedFor - dt) : 0;
       const floor = roofFloor(dirX, dirZ, reach), parts = Math.max(1, Math.ceil(dt / SUBSTEP)), h = dt / parts;
       let goal = eye.y;
       for (let i = 0; i < parts; i++) {
@@ -85,18 +98,24 @@ export const createGlide = (air: Air): Glide => {
         speedZ += ((sin * forward + cos * right) * cruise - speedZ) * share;
         const kept = air.inside(eye.x + speedX * h, eye.z + speedZ * h);
         // A wall that is still higher than the eye: wait in front of it until the eye has risen.
-        if ((air.roofAt(kept.x, kept.z) ?? -Infinity) + ROOF_CLEAR - 0.9 > Math.max(eye.y, (air.roofAt(eye.x, eye.z) ?? -Infinity) + ROOF_CLEAR - 0.9)) speedX = speedZ = 0;
-        else {
+        const wall = roofAt(kept.x, kept.z);
+        if (wall + ENTER_CLEAR > eye.y && wall > roofAt(eye.x, eye.z)) {
+          speedX = speedZ = 0;
+          stoppedBy = Math.max(wall, stoppedFor > 0 ? stoppedBy : -Infinity);
+          stoppedFor = STOPPED_S;
+        } else {
           if (kept.x !== eye.x + speedX * h) speedX = 0;
           if (kept.z !== eye.z + speedZ * h) speedZ = 0;
           eye.x = kept.x;
           eye.z = kept.z;
         }
-        const ground = air.groundAt(eye.x, eye.z);
+        const ground = air.groundAt(eye.x, eye.z), roof = roofAt(eye.x, eye.z);
         wantedAbove = clamp(wantedAbove + push.up * CLIMB_RATE * h, MIN_ABOVE_M, MAX_ABOVE_M);
-        goal = Math.min(ground + MAX_ABOVE_M, Math.max(ground + wantedAbove, floor));
+        goal = Math.min(ground + MAX_ABOVE_M, Math.max(ground + wantedAbove, floor, roof + ROOF_CLEAR, stoppedFor > 0 ? stoppedBy + ROOF_CLEAR : -Infinity));
         climb += (clamp((goal - eye.y) * EASE_LIFT, -MAX_SINK, MAX_RISE) - climb) * ease(EASE_CLIMB, h);
-        eye.y = clamp(eye.y + climb * h, ground + MIN_ABOVE_M, ground + MAX_ABOVE_M);
+        // `floor` is as old as the picture. Over a roof that came since, the eye does not go on sinking.
+        if (climb < 0 && eye.y + climb * h < roof + ENTER_CLEAR) climb = 0;
+        eye.y = clamp(eye.y + climb * h, ground + LEAST_ABOVE, ground + MAX_ABOVE_M);
       }
       return isPushed || Math.hypot(speedX, speedZ) > REST_SPEED || Math.abs(goal - eye.y) > REST_RISE;
     },

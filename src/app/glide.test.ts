@@ -71,6 +71,19 @@ describe("the height", () => {
     expect(clear).toBeGreaterThan(5);
     expect(eye.x).toBeGreaterThan(270);
   });
+  test.each([3, 5, 8].flatMap((deep) => [40, 90].flatMap((high) => [[deep, high, false], [deep, high, true]] as const)))("a tower only %d m deep and %d m high does not hold it up, fast: %s", (deep, high, isFast) => {
+    for (let x = 100; x < 106; x += 0.7) {
+      const glide = createGlide({ ...air, groundAt: () => 700, roofAt: (at, z) => (at > x && at < x + deep && Math.abs(z) < 12 ? 700 + high : null) });
+      glide.start({ x: 80, y: 715, z: 0, yaw: 0, pitch: 0 });
+      let clear = Infinity;
+      for (let i = 0; i < 900; i++) {
+        glide.step({ ...none, forward: 1, isFast }, 1 / 60);
+        if (glide.eye.x > x && glide.eye.x < x + deep) clear = Math.min(clear, glide.eye.y - 700 - high);
+      }
+      expect(glide.eye.x).toBeGreaterThan(x + 30);
+      expect(clear).toBeGreaterThan(8);
+    }
+  });
   test("an eye that rests beside a tower stays where it is", () => {
     const { glide, eye } = fly({}, 3, { height: 20, x: 190 });
     expect(above(eye)).toBeCloseTo(20, 1);

@@ -266,7 +266,7 @@ ol.list li::before { content: counter(stop); display: grid; place-items: center;
 .fly-bar .ways .round { order: 3; }
 .fly-bar .lift .round { width: 46px; height: 46px; color: var(--blue); touch-action: none; }
 .fly-bar .lift .held { background: var(--blue); color: #fff; }
-.fly-bar output { min-width: 66px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fly-bar .height { min-width: 66px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fly-bar .back, .fly-bar .land { display: flex; align-items: center; gap: 8px; min-height: 46px; padding-inline: 16px; border-radius: 24px; font-weight: 700; white-space: nowrap; }
 .fly-bar .back { background: var(--blue); color: #fff; }
 .fly-bar .back:hover { background: #10559f; }
@@ -397,7 +397,7 @@ footer a { color: inherit; }
   .fly-bar > * { order: 0 !important; background: var(--paper); box-shadow: var(--shadow); border-radius: 30px; pointer-events: auto; }
   .fly-bar .lift { flex-direction: column; margin: 0; padding: 4px; border: 0; }
   .fly-bar .lift .round { width: 54px; height: 50px; border-radius: 26px; }
-  .fly-bar output { min-width: 54px; font-size: 15px; }
+  .fly-bar .height { min-width: 54px; font-size: 15px; }
   .fly-bar .land { min-height: 48px; }
   .fly-bar .ways { display: flex; align-items: center; gap: 4px; padding: 5px; }
   /* Above a card the column stands beside the middle of the picture, and there it stays narrow. */

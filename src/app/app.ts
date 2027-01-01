@@ -113,7 +113,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const isTaken = (x: number, z: number, margin?: number): boolean => roofAt(x, z, margin) !== null || plan.isStone(x, z, margin);
   const view = createView(world, land, (x, z, margin) => roofAt(x, z, margin), (x, z, margin) => plan.isStone(x, z, margin), stage, {
     walk: createWalkPad(isPhone, () => view.leaveStreet()),
-    fly: createFlyPad(isPhone, { exit: () => view.leaveAir(), refresh: () => view.refresh(), land: () => { const { x, z } = world.camera.position; view.toStreet(streetView(city, isTaken, keepInside(land.grounds, x, z, WALK_EDGE_M))); } }),
+    fly: createFlyPad(isPhone, { exit: () => view.leaveAir(), refresh: () => view.refresh(), land: () => { const { x, z } = world.camera.position; view.toStreet(streetView(city, isTaken, keepInside(land.grounds, x, z, WALK_EDGE_M), PRESSED_M)); } }),
   });
   const labels = createLabels(stage, isPhone ? 9 : 18);
   const miniMap = createMiniMap(({ x, z }) => {
@@ -312,7 +312,7 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
 
   const showStreet = (raycaster: Raycaster): boolean => {
     const point = raycaster.intersectObject(tapGround)[0]?.point;
-    if (mode !== "services" || !services.cleaning || !point || view.isWalking()) return false;
+    if (mode !== "services" || !services.cleaning || !point || view.isWalking() || view.isFlying()) return false;
     let best = -1, distance = STREET_TAP_M;
     city.lines.forEach((line, i) => {
       const away = demo.cleaning[i] ? distanceToLine(line.line, point.x, point.z) : Infinity;

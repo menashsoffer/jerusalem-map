@@ -38,13 +38,15 @@ export function createFlyPad(isTouch: boolean, { exit, land, refresh }: { exit()
       refresh();
     });
     for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(end, letGo);
+    // The space bar goes up. With the focus on a pressed button it would press that one again.
+    button.addEventListener("mousedown", (event) => { event.preventDefault(); });
     // A finger that stays would open the menu of the browser.
     button.addEventListener("contextmenu", (event) => { event.preventDefault(); });
     // Only from a keyboard or a screen reader: a finger has already been answered.
     button.addEventListener("click", (event) => { if (event.detail === 0) { steps += by * STEP_M; refresh(); } });
     return button;
   };
-  const height = el("output", { ariaLabel: "גובה מעל הקרקע" });
+  const height = el("span", { className: "height", title: "גובה מעל הקרקע" });
   const bar = el("div", { className: "fly-bar" },
     el("div", { className: "lift", role: "group", ariaLabel: "גובה" }, held(1, "למעלה", "up"), height, held(-1, "למטה", "down")),
     el("button", { type: "button", className: "land", title: "נחיתה ברחוב הקרוב", onclick: land }, icon("land"), el("span", {}, "נחיתה")),

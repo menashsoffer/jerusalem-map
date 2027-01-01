@@ -107,12 +107,14 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   let riding: { ride: Ride; where: Parameters<View["ride"]>[0]; onEnd: () => void; arc: Arc; first: Pose; seconds: number } | null = null;
   const sharpest = Math.min(devicePixelRatio, 2), pace = createPace(STEADY_FRAME_MS, Math.min(1, 1 / sharpest));
 
+  /** From then on the towers of the landmarks are known. Looking them up takes too long for a first step into the street. */
+  let hasFlown = false;
   /** Over the houses and not through them, from where the eye is to where it will be. `pitch`: where a walker will look, if not at `to`. */
   const arcTo = (eyeTo: Vector3, to: Vector3, pitch?: number): Arc => {
     const poseOf = (eye: Vector3, toward: Vector3): Pose => ({ x: eye.x, y: eye.y, z: eye.z, yaw: Math.atan2(toward.z, toward.x), pitch: Math.asin(MathUtils.clamp(toward.y, -1, 1)) });
     const end = poseOf(eyeTo, to.clone().sub(eyeTo).normalize());
     return planArc(poseOf(camera.position, camera.getWorldDirection(new Vector3())), pitch === undefined ? end : { ...end, pitch },
-      (x, z) => Math.max(groundAt(land.terrain, x, z), roofAt(x, z, 1) ?? -Infinity), calm.matches);
+      (x, z) => Math.max(groundAt(land.terrain, x, z), roofAt(x, z, 1) ?? -Infinity, hasFlown ? land.topAt(x, z) ?? -Infinity : -Infinity), calm.matches);
   };
   const keepInCity = (): void => {
     const { target } = controls;
@@ -414,6 +416,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     isWalking: () => place === "street",
     toAir: () => {
       if (place === "air") return;
+      hasFlown = true;
       const isFromStreet = place === "street", { x, y, z } = camera.position, toward = camera.getWorldDirection(new Vector3()), yaw = Math.atan2(toward.z, toward.x), above = y - groundAt(land.terrain, x, z), here = keepInside(land.grounds, x, z, WALK_EDGE_M);
       const isHere = !flight && !riding && !isFromStreet && above >= MIN_ABOVE_M && above < AIR_FROM_M && here.x === x && here.z === z, back = isFromStreet ? 0 : AIR_M / Math.tan(AIR_TILT), from = isFromStreet ? camera.position : controls.target;
       const spot = isHere ? here : keepInside(land.grounds, from.x - Math.cos(yaw) * back, from.z - Math.sin(yaw) * back, WALK_EDGE_M);

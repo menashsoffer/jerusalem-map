@@ -18,3 +18,12 @@ it("sees open sky beside the house, unless the margin reaches it", () => {
   expect(roofAt(63, 20)).toBeNull();
   expect(roofAt(63, 20, 4)).toBe(812);
 });
+
+it("sees a tower that stands inside the wider outline of its lower floors, whichever comes first", () => {
+  const tower = { ...house, ring: Float32Array.from([42, 12, 46, 12, 46, 16, 42, 16]), holes: [], height: 68 } as unknown as Building;
+  for (const both of [[house, tower], [tower, house]]) {
+    const highest = createRoofFinder(both);
+    expect(highest(44, 14)).toBe(868);
+    expect(highest(57, 25)).toBe(812);
+  }
+});

@@ -3,7 +3,7 @@ import { InstancedMesh, Mesh, Vector3, type Object3D } from "three";
 const CELL_M = 4;
 const keyOf = (x: number, z: number): number => Math.floor(x / CELL_M) * 100_003 + Math.floor(z / CELL_M);
 
-/** How high everything in these objects reaches above each place: towers and domes, which the heights of the outlines do not know. Takes some milliseconds, so it is made once. */
+/** How high everything in these objects reaches above each place: towers and domes, which the heights of the outlines do not know. Takes about a tenth of a second, so it is made once for the landmarks that stand. */
 export function findTops(things: readonly Object3D[]): (x: number, z: number) => number | null {
   const tops = new Map<number, number>(), corners = [new Vector3(), new Vector3(), new Vector3()] as const;
   const put = (x: number, y: number, z: number): void => {
