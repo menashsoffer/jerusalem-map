@@ -7,7 +7,7 @@ import { randomFrom } from "../data/random";
 import { createRoadFinder, createTrackFinder } from "../data/roadFinder";
 import { createCabins } from "../scene/cabins";
 import { createPlatformFinder } from "../scene/lightRail";
-import { personModel } from "../scene/models";
+import { personModel, type Figure } from "../scene/models";
 import { newContext } from "../scene/paintKit";
 import { setPose } from "../scene/scatter";
 import { signalModels } from "../scene/signalModels";
@@ -15,6 +15,7 @@ import { groundAt } from "../scene/terrain";
 import { tramModels } from "../scene/tram";
 import { LENGTHS, openBusModel, PLAIN_WHITE, vehicleModels, type VehicleKind } from "../scene/vehicles";
 import { CABIN_REACH_M, createBoarding, type Cabin } from "./boarding";
+import { figureOf } from "./figures";
 import { NO_GUESTS, type Guests } from "./guests";
 import { planPlaces } from "./places";
 import { createRiders, type Riders } from "./riders";
@@ -153,14 +154,21 @@ export function createLife(city: City, roofAt: (x: number, z: number) => number 
   }, true, 17, 8, 10, vehicles.length);
   group.add(shades, beams);
 
-  const people = (["trousers", "dress"] as const).map((kind) => add(personModel(kind), walkers.people.length));
-  const random = randomFrom("clothes"), peopleSlots = [0, 0];
-  const personPlaces = walkers.people.map(({ style }) => {
-    const kind = style % 2, slot = peopleSlots[kind]++;
-    people[kind].setColorAt(slot, new Color(CLOTHES[Math.floor(random() * CLOTHES.length)]));
-    return { mesh: people[kind], slot };
+  // One mesh for each figure that is really there, as large as it has to be.
+  const figures = walkers.people.map(({ style }) => figureOf(style)), people = new Map<Figure, InstancedMesh>();
+  for (const figure of new Set(figures)) {
+    const mesh = add(personModel(figure), figures.filter((other) => other === figure).length);
+    mesh.count = 0;
+    people.set(figure, mesh);
+  }
+  const random = randomFrom("clothes");
+  const personPlaces = figures.flatMap((figure) => {
+    const mesh = people.get(figure);
+    if (!mesh) return [];
+    const slot = mesh.count++;
+    mesh.setColorAt(slot, new Color(CLOTHES[Math.floor(random() * CLOTHES.length)]));
+    return [{ mesh, slot }];
   });
-  people.forEach((mesh, kind) => { mesh.count = peopleSlots[kind]; });
 
   const heightAt = (x: number, z: number): number => groundAt(terrain, x, z);
 
@@ -212,7 +220,7 @@ export function createLife(city: City, roofAt: (x: number, z: number) => number 
         shades.setMatrixAt(slot, matrix.scale(TRAM_SHADE.set(kind === "short" ? 5.4 : kind === "long" ? 7.2 : 9.2, 1, 3.7)));
       });
       signals.step();
-      for (const mesh of [...vehicleMeshes.values(), openBus, ...people, ...rolling.map(({ mesh }) => mesh), shades, beams]) mesh.instanceMatrix.needsUpdate = true;
+      for (const mesh of [...vehicleMeshes.values(), openBus, ...people.values(), ...rolling.map(({ mesh }) => mesh), shades, beams]) mesh.instanceMatrix.needsUpdate = true;
     },
   };
 }

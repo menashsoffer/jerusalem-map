@@ -7,21 +7,22 @@ import { weld } from "./weld";
 /**
  * Small objects are built from simple parts and merged, so each kind costs one draw call.
  * Every vertex carries a "look": how much of the instance colour it takes, how shiny it is,
- * how much it glows at night, and how far it swings (legs).
+ * how much it glows at night, and how many metres it swings (legs).
  */
-export interface Look { colour: string; tint?: number; shine?: number; glow?: number; swing?: number }
+export interface Look { colour: string; tint?: number; shine?: number; glow?: number; /** Metres for each metre below the hip, to the front or, below 0, to the back. */ swing?: number; /** Nothing above this height swings. */ hip?: number }
 
 export class Model {
   private readonly parts: BufferGeometry[] = [];
 
-  add(geometry: BufferGeometry, { colour, tint = 0, shine = 0.15, glow = 0, swing = 0 }: Look, at: Matrix4 | null = null): this {
+  add(geometry: BufferGeometry, { colour, tint = 0, shine = 0.15, glow = 0, swing = 0, hip = 0.85 }: Look, at: Matrix4 | null = null): this {
     const part = geometry.index ? geometry.toNonIndexed() : geometry.clone();
     if (at) part.applyMatrix4(at);
     const count = part.getAttribute("position").count, { r, g, b } = new Color(colour);
+    const height = part.getAttribute("position");
     const colours = new Float32Array(count * 3), looks = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) {
       colours.set([r, g, b], i * 3);
-      looks.set([tint, shine, glow, swing], i * 4);
+      looks.set([tint, shine, glow, swing === 0 ? 0 : swing * Math.max(0, hip - height.getY(i))], i * 4);
     }
     part.setAttribute("color", new BufferAttribute(colours, 3));
     part.setAttribute("look", new BufferAttribute(looks, 4));

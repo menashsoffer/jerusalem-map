@@ -1,5 +1,6 @@
 import { IcosahedronGeometry, Matrix4, type BufferGeometry } from "three";
 import { Model, type Look } from "./parts";
+import { PEOPLE, type PersonKind } from "./people";
 
 const TRIM: Look = { colour: "#232529", shine: 0.3 };
 const STEEL: Look = { colour: "#4b5052", shine: 0.45 };
@@ -31,16 +32,32 @@ export const streetModels = () => ({
     .box(0.2, 2.3, 0, 0.06, 0.28, 1.5, { colour: "#20262b", shine: 0.7 }).build(),
 });
 
-export function personModel(kind: "trousers" | "dress"): BufferGeometry {
+/** Everyone who walks in the street. */
+export type Figure = "trousers" | "dress" | PersonKind;
+
+export function personModel(kind: Figure): BufferGeometry {
+  if (kind !== "trousers" && kind !== "dress") return figureModel(kind);
   const skin: Look = { colour: "#b98a68" }, clothes: Look = { colour: "#ffffff", tint: 1, shine: 0.05 }, dark: Look = { colour: "#2b2f3a" };
   const model = new Model();
-  for (const [z, swing] of [[-0.1, 0.42], [0.1, -0.42]] as const) {
-    model.pole(0, 0.05, z, 0.85, 0.065, 0.09, kind === "dress" ? skin : { ...dark, swing }, 6).box(0.05, 0, z, 0.26, 0.08, 0.1, { ...dark, swing });
+  const isDress = kind === "dress", step = isDress ? 0.18 : 0.42;
+  for (const [z, swing] of [[-0.1, step], [0.1, -step]] as const) {
+    model.pole(0, 0.05, z, isDress ? 0.55 : 0.85, 0.065, 0.09, { ...(isDress ? skin : dark), swing }, 6).box(0.05, 0, z, 0.26, 0.08, 0.1, { ...dark, swing });
   }
-  if (kind === "dress") model.pole(0, 0.38, 0, 0.62, 0.27, 0.17, clothes, 8);
+  if (isDress) model.pole(0, 0.38, 0, 0.62, 0.27, 0.17, clothes, 8);
   model.pole(0, 0.9, 0, 0.55, 0.16, 0.2, clothes, 8).pole(0, 1.42, 0, 0.1, 0.17, 0.07, clothes, 8)
     .add(new IcosahedronGeometry(0.115, 1), skin, new Matrix4().makeScale(1, 1.18, 0.95).setPosition(0.01, 1.62, 0))
-    .add(new IcosahedronGeometry(0.122, 1), { colour: kind === "dress" ? "#4a3222" : "#231a14" }, new Matrix4().makeScale(1, 0.9, 1).setPosition(-0.025, 1.68, 0));
+    .add(new IcosahedronGeometry(0.122, 1), { colour: isDress ? "#4a3222" : "#231a14" }, new Matrix4().makeScale(1, 0.9, 1).setPosition(-0.025, 1.68, 0));
   for (const z of [-0.24, 0.24]) model.pole(0, 0.85, z, 0.55, 0.045, 0.055, clothes, 5);
+  return model.build();
+}
+
+function figureModel(kind: PersonKind): BufferGeometry {
+  const model = new Model();
+  for (const part of PEOPLE[kind].parts) {
+    const { x, y, z, colour, tint, swing, hip } = part, look: Look = { colour, tint: tint ? 1 : 0, shine: 0.05, swing, hip };
+    if (part.shape === "box") model.box(x, y, z, part.wide, part.high, part.deep, look);
+    else if (part.shape === "pole") model.pole(x, y, z, part.high, part.below, part.above, look, part.sides);
+    else model.add(new IcosahedronGeometry(part.radius, 1), look, new Matrix4().makeScale(1, part.squash, 1).setPosition(x, y, z));
+  }
   return model.build();
 }

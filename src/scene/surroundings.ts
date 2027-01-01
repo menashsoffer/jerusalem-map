@@ -240,8 +240,8 @@ export function createSurroundings({ rect, lowest }: Extent, quality: "high" | "
             #endif`)
           .replace("#include <begin_vertex>", `#include <begin_vertex>
             #ifdef USE_INSTANCING
-              // Legs swing as the figure moves along; look.w says how far and which leg.
-              transformed.x += look.w * sin((instanceMatrix[3].x + instanceMatrix[3].z) * 4.0) * max(0.0, 0.85 - position.y);
+              // Legs swing as the figure moves along; look.w says how many metres and which way.
+              transformed.x += look.w * sin((instanceMatrix[3].x + instanceMatrix[3].z) * 4.0);
             #endif`);
         shader.fragmentShader = shader.fragmentShader
           .replace("#include <roughnessmap_fragment>", "float roughnessFactor = 1.0 - vLook.y;")
