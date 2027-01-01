@@ -1,4 +1,4 @@
-// Looks at a list of shapes from 17 sides on a grid of half a metre, and says where one sees into it. Used by the tests only.
+// Looks at a list of shapes from 17 sides, or 25 with the ones from below, on a grid of half a metre, and says where one sees into it. Used by the tests only.
 import { cornersOf, type Shape, type Spot } from "./shapeList";
 type V3 = readonly [number, number, number]; // [along, up, out]
 interface Tri { of: number; a: V3; b: V3; c: V3; n: V3; isBoth: boolean; clip?: readonly Spot[] }
@@ -31,20 +31,24 @@ function trianglesFor(s: Shape, of: number): Tri[] {
     ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; upright(p, q, [(q[1] - p[1]) * turn, 0, (p[0] - q[0]) * turn], s.bottom, [[0, s.top], [Math.hypot(q[0] - p[0], q[1] - p[1]), s.top]]); });
     // The top: two large triangles, cut along the outline where a picture point falls on them.
     const as = ring.map(([a]) => a), os = ring.map(([, o]) => o), [a0, a1, o0, o1] = [Math.min(...as), Math.max(...as), Math.min(...os), Math.max(...os)];
-    for (const [b, c] of [[[a1, s.top, o0], [a1, s.top, o1]], [[a1, s.top, o1], [a0, s.top, o1]]] as const) out.push({ of, a: [a0, s.top, o0], b, c, n: [0, 1, 0], isBoth: false, clip: ring });
+    for (const [up, way] of s.under ? [[s.top, 1], [s.bottom, -1]] as const : [[s.top, 1]] as const)
+      for (const [b, c] of [[[a1, up, o0], [a1, up, o1]], [[a1, up, o1], [a0, up, o1]]] as const) out.push({ of, a: [a0, up, o0], b, c, n: [0, way, 0], isBoth: false, clip: ring });
   }
   return out;
 }
 
 const CELL = 0.5;
 /** Places where one looks into the building, spots of the outline without a roof, and windows hidden behind another shape. Empty = passes. */
-export function lookAround(shapes: readonly Shape[], outline: readonly Spot[]): string[] {
+export function lookAround(shapes: readonly Shape[], outline: readonly Spot[], ground?: number): string[] {
   const wrong: string[] = [], all = shapes.flatMap(trianglesFor), views: V3[] = [[0, -1, 0]];
-  for (const down of [0.05, 0.7]) for (let i = 0; i < 8; i++) views.push([Math.cos((i * Math.PI) / 4 + 0.03), -down, Math.sin((i * Math.PI) / 4 + 0.03)]);
+  for (const down of ground === undefined ? [0.05, 0.7] : [-0.5, 0.05, 0.7]) for (let i = 0; i < 8; i++) views.push([Math.cos((i * Math.PI) / 4 + 0.03), -down, Math.sin((i * Math.PI) / 4 + 0.03)]);
+  // Looking up, one stands on the ground: a sheet under the whole building hides what is above it, and what is below it does not count.
+  const corners = shapes.flatMap(cornersOf), [a0, a1, o0, o1] = [0, 2].flatMap((k) => [Math.min(...corners.map((c) => c[k])), Math.max(...corners.map((c) => c[k]))]), level = ground ?? 0;
+  const sheet = ([[[a1, level, o0], [a1, level, o1]], [[a1, level, o1], [a0, level, o1]]] as const).map(([b, c]): Tri => ({ of: -1, a: [a0, level, o0], b, c, n: [0, -1, 0], isBoth: true }));
   views.forEach((raw) => {
     const size = Math.hypot(...raw), view: V3 = [raw[0] / size, raw[1] / size, raw[2] / size], u: V3 = Math.abs(view[1]) > 0.99 ? [1, 0, 0] : [-view[2] / Math.hypot(view[0], view[2]), 0, view[0] / Math.hypot(view[0], view[2])], v = cross(u, view);
     const near = new Map<string, { depth: number; isFront: boolean; of: number; at: V3 }>();
-    for (const { of, a, b, c, n, isBoth, clip } of all) {
+    for (const { of, a, b, c, n, isBoth, clip } of raw[1] > 0 ? [...all, ...sheet] : all) {
       const [p, q, r] = [a, b, c].map((corner) => [dot(corner, u), dot(corner, v), dot(corner, view)]), area = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]);
       if (Math.abs(area) < 1e-9) continue;
       for (let i = Math.ceil(Math.min(p[0], q[0], r[0]) / CELL); i * CELL <= Math.max(p[0], q[0], r[0]); i++) for (let j = Math.ceil(Math.min(p[1], q[1], r[1]) / CELL); j * CELL <= Math.max(p[1], q[1], r[1]); j++) {
@@ -52,6 +56,7 @@ export function lookAround(shapes: readonly Shape[], outline: readonly Spot[]): 
         if (k < -1e-6 || m < -1e-6 || k + m > 1 + 1e-6) continue;
         const depth = p[2] + k * (q[2] - p[2]) + m * (r[2] - p[2]);
         if (clip && !isIn(clip, u[0] * x + v[0] * y + view[0] * depth, u[2] * x + v[2] * y + view[2] * depth)) continue;
+        if (raw[1] > 0 && v[1] * y + view[1] * depth < level - 0.01) continue;
         const key = `${i}/${j}`, was = near.get(key), isFront = isBoth || dot(n, view) < 0;
         if (!was || depth < was.depth - 0.03 || (depth < was.depth + 0.03 && isFront && !was.isFront)) near.set(key, { depth, isFront, of, at: [0, 1, 2].map((w) => u[w] * x + v[w] * y + view[w] * depth) as unknown as V3 });
       }
@@ -96,5 +101,7 @@ export const heightAt = (shapes: readonly Shape[], [a, o]: Spot): number => Math
 
 export interface Spec {
   outline: readonly Spot[]; along: readonly [number, number]; out: readonly [number, number]; up: readonly [number, number]; triangles: { low: number; high: number };
+  /** Level to look up from, for gaps under its eaves: the lowest ground around it. At Notre Dame, on a steep slope, it is the courtyard. */
+  ground: number;
   top: readonly [number, number]; openings: number; heights: readonly (readonly [what: string, spot: Spot, from: number, to: number])[];
 }

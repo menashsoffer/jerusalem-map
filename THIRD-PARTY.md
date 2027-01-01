@@ -85,6 +85,18 @@ Reference only. Nothing of them is in the page.
 | [Ethiopian Church](https://commons.wikimedia.org/wiki/File:The_Ethiopian_Church.jpg) | RonAlmog | CC BY 2.0 |
 | [Ethiopian Church](https://commons.wikimedia.org/wiki/File:Ethiopian_Abyssinian_Church,_Jerusalem_2.jpg) | Deror avi | CC BY-SA 3.0 |
 | [The Abyssinian church, 1898](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_70293_the_abyssinian_church.jpg) | PikiWiki Israel | Public domain |
+| [Notre Dame Center, 2015](https://commons.wikimedia.org/wiki/File:Jerusalem_NotreDamCenter_9175.jpg) | Ludvig14 | CC BY-SA 4.0 |
+| [Notre Dame of Jerusalem Center](https://commons.wikimedia.org/wiki/File:Notre_Dame_of_Jerusalem_Center.jpg) | Anton 17 | CC BY-SA 3.0 |
+| [Notre Dame de France](https://commons.wikimedia.org/wiki/File:Jerusalem_Notre_Dame_de_France.jpg) | Djampa | CC BY-SA 4.0 |
+| [Generali building in Jerusalem](https://commons.wikimedia.org/wiki/File:Generali_building_in_Jerusalem.jpg) | Avi1111 dr. avishai teicher | CC BY-SA 4.0 |
+| [Generali Building, Jaffa Street](https://commons.wikimedia.org/wiki/File:Generali_Building_Jaffa_Street_Jerusalem.jpg) | Rimonah Traub | CC BY-SA 3.0 |
+| [Winged lion, Generali Building](https://commons.wikimedia.org/wiki/File:Winged_Lion-_Generali_Building,_Jerusalem_(4404425560).jpg) | zeevveez | CC BY 2.0 |
+| [Bell tower and Italian Hospital](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_67622_bell_tower_and_italian_hospital.jpg) | Tsilla Nahari | CC BY 2.5 |
+| [Italian Hospital](https://commons.wikimedia.org/wiki/File:Italian_Hospital_(9198090287).jpg) | someone10x | CC BY 2.0 |
+| [Kikar Safra, City hall 01](https://commons.wikimedia.org/wiki/File:Jerusalem,_Kikar_Safra,_City_hall_01.jpg) | Daniel Baránek | CC BY-SA 3.0 |
+| [City Hall Jerusalem](https://commons.wikimedia.org/wiki/File:City_Hall_Jerusalem_IMG_9805.jpg) | ושמחת בחגך | CC BY-SA 4.0 |
+| [Safra Square, City Hall](https://commons.wikimedia.org/wiki/File:117876_safra_square_jerusalem_city_hall_jerusalem_PikiWiki_Israel.jpg) | Baruch Niv | CC BY 2.5 |
+| [Jerusalem from the air, 2013](https://commons.wikimedia.org/wiki/File:WikiAir_IL-13-06_024_-_Jerusalem.JPG) | Neukoln | CC BY-SA 3.0 |
 
 ## EZ-Tree licence
 

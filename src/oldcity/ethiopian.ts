@@ -75,7 +75,7 @@ function body(detail: "low" | "high"): Shape[] {
     shapes.push(ringWall(BODY_R, i * step, (i + 1) * step, WALL_BOTTOM, BODY_TOP, STONE, openings));
   }
   // Cornice and the sloping roof of the outer ring, up to the drum.
-  shapes.push(ring([[BODY_R + 0.28, 10.9], [BODY_R + 0.28, 11.55], [BODY_R - 0.15, 11.6]], 32, "trim", TRIM));
+  shapes.push(ring([[BODY_R - 0.05, 10.9], [BODY_R + 0.28, 10.9], [BODY_R + 0.28, 11.55], [BODY_R - 0.15, 11.6]], 32, "trim", TRIM));
   shapes.push(ring([[BODY_R + 0.05, 11.35], [DRUM_R - 0.05, 12.7]], 32, "metal", ROOF));
   return shapes;
 }
@@ -147,7 +147,7 @@ function drum(detail: "low" | "high"): Shape[] {
     }]));
   }
   shapes.push(ring([[DRUM_R + 0.22, 12.35], [DRUM_R + 0.22, 12.8], [DRUM_R - 0.1, 12.85]], 32, "trim", TRIM));
-  shapes.push(ring([[DRUM_R + 0.28, 16.75], [DRUM_R + 0.28, 17.2], [DRUM_R - 0.1, 17.25]], 32, "trim", TRIM));
+  shapes.push(ring([[DRUM_R - 0.05, 16.75], [DRUM_R + 0.28, 16.75], [DRUM_R + 0.28, 17.2], [DRUM_R - 0.1, 17.25]], 32, "trim", TRIM));
   // Sloping ring from the drum top in to the foot of the dome.
   shapes.push(ring([[DRUM_R + 0.05, 17.05], [DOME_R + 0.05, 17.45]], 32, "metal", ROOF));
   if (detail === "high") {

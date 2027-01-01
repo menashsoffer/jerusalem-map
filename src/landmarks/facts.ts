@@ -11,10 +11,10 @@ export interface LandmarkFacts {
   estimated: string;
 }
 
-const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א", PARISH = "אתר הקהילה";
+const WIKI = "ויקיפדיה באנגלית", PHOTO = "מדידה בתצלום", YMCA_SITE = "אתר ימק״א", PARISH = "אתר הקהילה", HIMETOP = "Himetop", CENTER_SITE = "אתר נוטרדאם";
 
-/** Holy places show public facts only. Invented debts and complaints have no place beside them, not even as a demonstration. */
-export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda", "ethiopian"]);
+/** Holy places, the City Hall and a ministry show public facts only. Invented debts and complaints have no place beside them, not even as a demonstration. */
+export const FACTS_ONLY: ReadonlySet<LandmarkName> = new Set<LandmarkName>(["westernWall", "templeMount", "domeOfTheRock", "alAqsa", "holySepulchre", "redeemer", "hurva", "bethesda", "ethiopian", "italianHospital", "notreDame", "cityHall"]);
 
 /** Sources with addresses are in docs/landmarks.md. */
 export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
@@ -168,6 +168,45 @@ export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
       { label: "בפנים", value: "שלוש טבעות זו בתוך זו", source: WIKI },
     ],
     estimated: "קו המתאר העגול ממופה. חלוקת הגובה, החלונות והצלב הם הערכה לפי תצלומים. כיוון הדלתות ומספרן, מספר הגמלונים וצבע הגגות הנמוכים לא אומתו.",
+  },
+  generali: {
+    title: "בניין ג׳נרלי",
+    facts: [
+      { label: "הושלם", value: "1935", source: WIKI },
+      { label: "אדריכל", value: "מרצ׳לו פיאצ׳נטיני", source: WIKI },
+      { label: "קומות", value: "5, ובאגף המזרחי 6", source: WIKI },
+      { label: "על הגג", value: "האריה של מרקוס הקדוש", source: WIKI },
+    ],
+    estimated: "קו המתאר ממופה. הגבהים, האריה, החלונות והמקום שבו מתחיל האגף הגבוה הם הערכה לפי תצלומים. הצד האחורי לא אומת.",
+  },
+  italianHospital: {
+    title: "בית החולים האיטלקי",
+    facts: [
+      { label: "נבנה", value: "1910 עד 1919", source: HIMETOP },
+      { label: "אדריכלים", value: "האחים אנטוניו וג׳וליו ברלוצי", source: `${HIMETOP} ו${WIKI}` },
+      { label: "מיטות", value: "100", source: HIMETOP },
+      { label: "היום", value: "משרד החינוך", source: HIMETOP },
+    ],
+    estimated: "קו המתאר ממופה. כל הגבהים, מקום המגדל, הקפלה והחלונות הם הערכה לפי תצלומים. הצדדים הצפוני והדרומי לא אומתו.",
+  },
+  notreDame: {
+    title: "מרכז נוטרדאם",
+    facts: [
+      { label: "אבן הפינה", value: "10 ביוני 1885", source: WIKI },
+      { label: "הפסל", value: "6 מ׳, הוצב ב־1904", source: CENTER_SITE },
+      { label: "במלחמת 1948", value: "האגף הדרומי נהרס ברובו", source: WIKI },
+      { label: "בעלים", value: "הכס הקדוש", source: WIKI },
+    ],
+    estimated: "קו המתאר ומקום המגדלים ממופים. הגבהים, החלונות והקפלה שבולטת מהחזית הם הערכה לפי תצלומים, ביחס לפסל. הצד האחורי והחזית לאורך הכביש לא אומתו.",
+  },
+  cityHall: {
+    title: "בניין העירייה, כיכר ספרא",
+    facts: [
+      { label: "המתחם נחנך", value: "1993", source: WIKI },
+      { label: "אדריכלים", value: "ג׳ק דיימונד וקולקר, קולקר, אפשטיין", source: WIKI },
+      { label: "קומות", value: "6", source: WIKI },
+    ],
+    estimated: "קו המתאר ממופה. הגבהים, החלונות, הסבכות, גגון המתכת והתוף העגול שמעל הכניסה הם הערכה לפי תצלומים. הצד הצפוני והקצה המזרחי לא אומתו.",
   },
   cityWall: {
     title: "חומות העיר העתיקה",

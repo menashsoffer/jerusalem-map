@@ -126,6 +126,6 @@ describe("beside the landmarks", () => {
   it("gives replaced buildings no shops or doors, and opens none into the city wall", () => {
     expect(beside.units.filter(({ building }) => plan.replaced.has(building))).toEqual([]);
     expect(beside.units.filter(({ x, z, turn }) => [0.05, 0.3, 0.6, 1].some((out) => plan.isStone(x + Math.cos(turn) * out, z + Math.sin(turn) * out)))).toEqual([]);
-    expect(beside.units.length).toBeGreaterThan(groundFloor.units.length - 20);
+    expect(beside.units.length).toBeGreaterThan(groundFloor.units.length - 45);
   });
 });
