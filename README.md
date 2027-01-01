@@ -12,6 +12,7 @@
 - [כללי הכביש](docs/road-rules.md), [הרכבים](docs/vehicles.md), [העצים](docs/trees.md), [הרכבת הקלה](docs/tram.md), [אנשים בתחנות](docs/riders.md)
 - [מקלטים ציבוריים](docs/shelters.md), [גילים ועולים לפי אזור](docs/real-areas.md): השכבות האמיתיות
 - [הגדרות](docs/settings.md): מה דולק במפה ומה לא
+- [האור](docs/light.md): שעה אמיתית, אובך והרים עד האופק
 - [אוטובוסים בזמן אמת](docs/live-buses.md): המקור החי היחיד
 
 ## שני ענפים

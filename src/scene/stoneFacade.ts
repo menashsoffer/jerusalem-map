@@ -6,6 +6,7 @@ import { createShopGlass } from "./shopGlass";
 import { shopRooms, shopSigns } from "./shopPaint";
 import { weather } from "./stoneAge";
 import type { Surroundings } from "./surroundings";
+import { litShare, WINDOW_GLSL } from "./windowLight";
 
 export interface FacadeSet {
   walls: readonly MeshStandardMaterial[];
@@ -17,14 +18,34 @@ export interface FacadeSet {
   signs: MeshStandardMaterial;
   flatRoof: MeshStandardMaterial;
   redTileRoof: MeshStandardMaterial;
-  /** 0 = noon, 1 = night. */
-  setNight(amount: number): void;
+  /** 0 = noon, 1 = night. `clock`: the hour in Jerusalem, because late at night most windows are dark. */
+  setNight(amount: number, clock: number): void;
   /** Lets every wall take part in the light of the city, and ages the stone. Call once. */
   dress(surroundings: Surroundings): void;
 }
 
 const NIGHT_GLOW = 1.5;
 const SIGN_GLOW = 0.6;
+
+/** Most windows are lit at this hour, and the painted pictures show that hour. */
+const FULL_HOUR = 20;
+
+/** Each window of each house goes dark at its own time. Call after everything else that changes the shader. */
+function keepHours(material: MeshStandardMaterial, clock: { value: number }): void {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.uniforms.clock = clock;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nuniform float clock;\n${WINDOW_GLSL}`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        // The colour of the wall stands for the house, so that two houses in a row do not go dark in the same pattern.
+        vec3 pane = vec3(floor(vEmissiveMapUv * vec2(${BAYS}.0, ${STOREYS}.0)), dot(floor(vColor.rgb * 255.0 + 0.5), vec3(1.0, 7.0, 31.0)));
+        pane = fract(pane * 0.1031); pane += dot(pane, pane.zyx + 31.32);
+        totalEmissiveRadiance *= litWindow(fract((pane.x + pane.y) * pane.z) * ${litShare("home", FULL_HOUR).toFixed(4)}, 0.0, clock);`);
+  };
+  material.customProgramCacheKey = () => `${key} hours`;
+}
 
 /** Turns "how far things stand out" into a normal map, so that sunlight rakes over the stone. */
 export function toNormals(relief: CanvasRenderingContext2D, size: number, strength: number): HTMLCanvasElement {
@@ -47,7 +68,7 @@ export function toNormals(relief: CanvasRenderingContext2D, size: number, streng
 
 export function createFacadeSet(quality: "high" | "low"): FacadeSet {
   const size = quality === "high" ? 1024 : 512;
-  const lit: MeshStandardMaterial[] = [];
+  const lit: MeshStandardMaterial[] = [], clock = { value: FULL_HOUR };
 
   const build = (name: string, widthM: number, heightM: number, relief: number, paint: (sheet: Sheet, random: () => number) => void, hasGlass = false): MeshStandardMaterial => {
     const sheet = newSheet(size, widthM, heightM);
@@ -83,14 +104,18 @@ export function createFacadeSet(quality: "high" | "low"): FacadeSet {
   const words = shopSigns(quality), signs = new MeshStandardMaterial({ map: words, emissiveMap: words, emissive: "#ffffff", emissiveIntensity: 0, vertexColors: true, roughness: 0.55 });
   return {
     walls, plain, shopfront: glass.material, signs, flatRoof, redTileRoof,
-    setNight: (amount) => {
+    setNight: (amount, hour) => {
+      clock.value = hour;
+      // Shops close earlier than people go to bed.
+      const shops = Math.min(1, litShare("shop", hour) / litShare("shop", FULL_HOUR));
       for (const material of lit) material.emissiveIntensity = amount * NIGHT_GLOW;
-      signs.emissiveIntensity = amount * SIGN_GLOW;
-      glass.setNight(amount);
+      signs.emissiveIntensity = amount * SIGN_GLOW * (0.4 + 0.6 * shops);
+      glass.setNight(amount, shops);
     },
     dress: (surroundings) => {
       for (const material of [...walls, plain, glass.material, signs, flatRoof, redTileRoof]) surroundings.apply(material);
       for (const material of [...walls, plain]) weather(material);
+      for (const material of walls) keepHours(material, clock);
       glass.dress();
     },
   };

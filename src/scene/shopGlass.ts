@@ -13,19 +13,19 @@ const number = (value: number): string => value.toFixed(3);
  * to the floor, the shelves and the display, so the shop has depth while walking past and costs no extra corners.
  * The pane carries `shop`: its width, its height, its kind, and a steady number of its own.
  */
-export function createShopGlass(rooms: CanvasTexture): { material: MeshStandardMaterial; /** Call after `surroundings.apply`. */ dress(): void; setNight(amount: number): void } {
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.05 }), shopNight = { value: 0 };
+export function createShopGlass(rooms: CanvasTexture): { material: MeshStandardMaterial; /** Call after `surroundings.apply`. */ dress(): void; /** `open`: share of the shops that are still lit, beside the early evening. */ setNight(amount: number, open: number): void } {
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.05 }), shopNight = { value: 0 }, shopDark = { value: 0.3 };
   const dress = (): void => {
     const before = material.onBeforeCompile, key = material.customProgramCacheKey();
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);
-      Object.assign(shader.uniforms, { shopRooms: { value: rooms }, shopNight });
+      Object.assign(shader.uniforms, { shopRooms: { value: rooms }, shopNight, shopDark });
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute vec4 shop; varying vec4 vShop; varying vec2 vPane; varying vec3 vFront;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvShop = shop; vPane = uv; vFront = normal;");
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>
-          uniform sampler2D shopRooms; uniform float shopNight;
+          uniform sampler2D shopRooms; uniform float shopNight; uniform float shopDark;
           varying vec4 vShop; varying vec2 vPane; varying vec3 vFront;
           float shopRough = 0.05; vec3 shopLight = vec3(0.0);
           vec4 shopPicture(float cell, vec2 at, vec2 across, vec2 down) {
@@ -82,7 +82,7 @@ export function createShopGlass(rooms: CanvasTexture): { material: MeshStandardM
           float solid = max(max(frame, handle), isShut);
           diffuseColor.rgb = vColor.rgb * mix(vec3(0.012), mix(mix(metal, vec3(0.55), handle), slat, isShut), solid);
           shopRough = mix(0.05, 0.55, solid);
-          float lit = mix(1.0, step(0.3, fract(luck * 31.0)), shopNight * 0.999);
+          float lit = mix(1.0, step(shopDark, fract(luck * 31.0)), shopNight * 0.999);
           shopLight = room * (1.0 - solid) * mix(vec3(0.42), mix(vec3(0.05), vec3(1.25, 1.02, 0.74), max(lit, isHall * 0.35)), shopNight);
         }`)
         .replace("#include <color_fragment>", "")
@@ -91,5 +91,5 @@ export function createShopGlass(rooms: CanvasTexture): { material: MeshStandardM
     };
     material.customProgramCacheKey = () => `${key} shop`;
   };
-  return { material, dress, setNight: (amount) => { shopNight.value = amount; } };
+  return { material, dress, setNight: (amount, open) => { shopNight.value = amount; shopDark.value = 1 - 0.7 * open; } };
 }
