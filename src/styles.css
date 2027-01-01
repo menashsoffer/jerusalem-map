@@ -102,7 +102,7 @@ h2 { font-size: 24px; line-height: 1.2; font-weight: 800; text-wrap: balance; }
 .sharing { display: grid; gap: 6px; }
 .share { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 13px; color: var(--blue); font-weight: 700; }
 .share:hover { background: #e3eefa; }
-.sharing input { width: 100%; min-height: 40px; padding-inline: 10px; border: 1.5px solid var(--line); border-radius: 11px; font: inherit; font-size: 14px; background: #fff; }
+.sharing input { width: 100%; min-height: 40px; padding-inline: 10px; border: 1.5px solid var(--line); border-radius: 11px; font: inherit; font-size: 16px; background: #fff; }
 .sharing input[hidden] { display: none; }
 #settings .sharing { margin-block-start: 8px; }
 .wide.on { background: #e3eefa; color: var(--blue); }

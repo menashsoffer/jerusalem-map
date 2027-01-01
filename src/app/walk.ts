@@ -4,7 +4,7 @@ import type { WalkPad } from "../ui/walkPad";
 export interface Walk {
   isOn(): boolean;
   /** Stands at a place and looks along `yaw`: 0 is east, a quarter turn more is south. */
-  start(x: number, z: number, yaw: number): void;
+  start(x: number, z: number, yaw: number, pitch?: number): void;
   stop(): void;
   /** Moves the eye. Returns whether another picture is needed soon. */
   step(seconds: number): boolean;
@@ -97,8 +97,8 @@ export function createWalk(camera: PerspectiveCamera, canvas: HTMLElement, pad: 
   return {
     ahead,
     isOn: () => isOn,
-    start: (toX, toZ, toYaw) => {
-      [isOn, x, z, yaw, pitch, speedX, speedZ, walked, drag] = [true, toX, toZ, toYaw, 0, 0, 0, 0, null];
+    start: (toX, toZ, toYaw, toPitch = 0) => {
+      [isOn, x, z, yaw, pitch, speedX, speedZ, walked, drag] = [true, toX, toZ, toYaw, MathUtils.clamp(toPitch, -PITCH_MAX, PITCH_MAX), 0, 0, 0, null];
       held.clear();
       y = place.groundAt(x, z) + EYE_M;
       aim();

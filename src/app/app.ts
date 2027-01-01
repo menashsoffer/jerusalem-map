@@ -42,7 +42,7 @@ import { createOverlays } from "./overlays";
 import { createParts, type State } from "./parts";
 import { createShelterLayer, densest } from "./shelterLayer";
 import { planSurvey, suggestStops, surveyStart, type Survey } from "./survey";
-import { streetView } from "./streetView";
+import { standNear, streetView } from "./streetView";
 import { createWalkPad } from "../ui/walkPad";
 import { createView, WALK_EDGE_M } from "./view";
 
@@ -455,10 +455,13 @@ export function startApp(first: City, extent?: Extent): { addArea(area: City): v
   const open = ({ x, z, distance, yaw, tilt, building, light: sentHour }: Seen): void => {
     if (sentHour && sentHour !== hour) { hour = sentHour; light(); showSettings(); }
     const index = building === undefined ? -1 : city.buildings.findIndex(({ id }) => id === building);
-    if (index >= 0) select(index);
+    select(index >= 0 ? index : null);
     const inside = keepInside(land.grounds, x, z, WALK_EDGE_M), isOnMap = inside.x === x && inside.z === z;
-    if (distance <= ON_FOOT_M && isOnMap && !isTaken(x, z, 1)) view.toStreet({ eye: { x, z }, target: { x: x + Math.sin(yaw) * 20, z: z - Math.cos(yaw) * 20 } });
-    else view.see(x, z, Math.max(distance, 60), yaw, tilt);
+    const spot = distance <= ON_FOOT_M && isOnMap ? standNear(isTaken, x, z) : null;
+    if (spot) view.toStreet({ eye: spot, target: { x: spot.x + Math.sin(yaw) * 20, z: spot.z - Math.cos(yaw) * 20 }, pitch: -tilt });
+    // Nobody can stand there, or not yet: then from above it.
+    else if (distance <= ON_FOOT_M) view.see(x, z, 90, yaw, 0.7);
+    else view.see(x, z, distance, yaw, tilt);
   };
   const openSent = (): void => { sent = fromLink(location.hash); if (sent) open(sent); };
   for (const own of ["pointerdown", "wheel", "keydown"]) addEventListener(own, () => { sent = null; }, { capture: true, passive: true });

@@ -204,13 +204,13 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
       return { x, z, heading: MathUtils.radToDeg(Math.atan2(toward.x, -toward.z)), tilt: Math.asin(MathUtils.clamp(-toward.y, -1, 1)), distance: camera.position.distanceTo(controls.target), isWalking: isInStreet };
     },
     setMotion: (next) => { isMoving = next; refresh(); },
-    toStreet: ({ eye, target }) => {
+    toStreet: ({ eye, target, pitch }) => {
       const to = new Vector3(target.x, groundAt(land.terrain, target.x, target.z) + 2.4, target.z), eyeTo = new Vector3(eye.x, groundAt(land.terrain, eye.x, eye.z) + EYE_LEVEL_M, eye.z);
       flight = { from: controls.target.clone(), to, eyeFrom: camera.position.clone(), eyeTo, start: performance.now() - (calm.matches ? FLY_MS : 0) };
       flight.arrive = () => {
         camera.near = 0.3;
         camera.updateProjectionMatrix();
-        walk.start(eye.x, eye.z, Math.atan2(target.z - eye.z, target.x - eye.x));
+        walk.start(eye.x, eye.z, Math.atan2(target.z - eye.z, target.x - eye.x), pitch);
       };
       // From one street to another there is no flight: it would lead through the houses.
       if (walk.isOn()) {
@@ -237,7 +237,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
       moveTo(x, z, distance, direction);
     },
     see: (x, z, distance, yaw, tilt) => {
-      const place = keepInside(land.grounds, x, z, EDGE_M), down = MathUtils.clamp(tilt, 0.05, 1.5);
+      const place = keepInside(land.grounds, x, z, EDGE_M), down = MathUtils.clamp(tilt, -0.12, 1.5);
       moveTo(place.x, place.z, MathUtils.clamp(distance, controls.minDistance, controls.maxDistance), new Vector3(-Math.sin(yaw) * Math.cos(down), Math.sin(down), Math.cos(yaw) * Math.cos(down)));
     },
     overview: () => moveTo(-60, 60, 1050, overviewDirection.clone()),

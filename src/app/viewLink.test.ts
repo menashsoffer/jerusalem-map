@@ -6,17 +6,19 @@ const VIEWS: readonly Seen[] = [
   { x: 12.34, z: -567.8, distance: 420, yaw: 1.234, tilt: 0.61 },
   { x: -1297, z: 1346, distance: 9, yaw: -3.14, tilt: 1.4, building: ID, light: "sunset" },
   { x: 0, z: 0, distance: 2300, yaw: 7, tilt: 0.02, light: "now" },
+  { x: -1296.96, z: -1213.94, distance: 1, yaw: 2, tilt: -0.59, building: `${ID}/2`, light: "sunset" },
 ];
 
 describe("a link to a view", () => {
   it("comes back the same, short and with nothing but the place and the view", () => {
     for (const seen of VIEWS) {
       const link = toLink(seen), back = fromLink(link);
-      expect(link).toMatch(/^#v=[\w.,=&-]{1,87}$/);
+      expect(link).toMatch(/^#v=[\w.,=&/-]{1,107}$/);
       expect(back).not.toBeNull();
       if (!back) continue;
-      expect(Math.hypot(back.x - seen.x, back.z - seen.z)).toBeLessThan(0.75);
+      expect(Math.hypot(back.x - seen.x, back.z - seen.z)).toBeLessThan(0.08);
       expect(Math.cos(back.yaw - seen.yaw)).toBeGreaterThan(0.9999);
+      expect(Math.abs(back.tilt - seen.tilt)).toBeLessThan(0.006);
       expect([back.building, back.light, toLink(back)]).toEqual([seen.building, seen.light, link]);
     }
   });

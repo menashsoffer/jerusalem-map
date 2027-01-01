@@ -1,7 +1,7 @@
 import type { City } from "../data/cityData";
 import { poseAt } from "../scene/markings";
 
-export interface StreetView { eye: { x: number; z: number }; target: { x: number; z: number } }
+export interface StreetView { eye: { x: number; z: number }; target: { x: number; z: number }; /** How steeply it looks up, in radians. */ pitch?: number }
 
 const LOOK_AHEAD_M = 24;
 /** A wide margin alone can miss a thin wall, so the room for the body itself is checked too. */
@@ -12,6 +12,15 @@ const CLEAR_M = 9;
 /** Half the crown of a street tree: the eye must not stand among its leaves. */
 const CROWN_M = 2.6;
 const LIVELY: Record<string, number> = { trunk: 60, primary: 60, secondary: 60, tertiary: 55, residential: 5 };
+
+/** The place itself if there is room to stand, or else the nearest spot within a few steps. */
+export function standNear(isTaken: (x: number, z: number, margin?: number) => boolean, x: number, z: number): { x: number; z: number } | null {
+  for (let away = 0; away <= 4; away += 0.5) for (let turn = 0; turn < (away === 0 ? 1 : 16); turn++) {
+    const angle = (turn * Math.PI) / 8, spot = { x: x + Math.cos(angle) * away, z: z + Math.sin(angle) * away };
+    if (!isTaken(spot.x, spot.z, BODY_M)) return spot;
+  }
+  return null;
+}
 
 /** With no such street, the nearest spot with room to stand. */
 function freeSpot(isTaken: (x: number, z: number, margin?: number) => boolean, focus: { x: number; z: number }): { x: number; z: number } {
