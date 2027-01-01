@@ -106,9 +106,9 @@ export function createOverlays(scene: Object3D, city: City): Overlays {
     selectArea: ({ borders }) => {
       const lines = borders.map((line) => Float32Array.from(line));
       put(slots.selected, [
-        above(new Mesh(strip(city, lines, 9, 0.9), flatMaterial(SELECTED)), 11),
+        above(new Mesh(strip(city, lines, 6, 0.9), flatMaterial(SELECTED)), 11),
         // A faint copy shines through the buildings, so the whole border stays visible from above.
-        above(new Mesh(strip(city, lines, 9, 0.9), Object.assign(flatMaterial(SELECTED, 0.4), { depthTest: false })), 12),
+        above(new Mesh(strip(city, lines, 6, 0.9), Object.assign(flatMaterial(SELECTED, 0.4), { depthTest: false })), 12),
       ]);
     },
     select: (building, isFaint = false) => put(slots.selected, building ? [above(new Mesh(shell(building), flatMaterial(SELECTED, isFaint ? 0.26 : 0.62)), 20)] : []),
