@@ -17,6 +17,11 @@ const ORDERED: Record<CentreName, Spec> = {
     along: [-16, 16], out: [-16, 16], up: [-2, 31], triangles: { low: 3500, high: 9000 }, top: [29, 31], openings: 28,
     heights: [["the roof of the outer ring", [11.6, 0.4], 10, 13.5], ["the drum", [8.1, 0.3], 15, 19], ["the dome", [4, 0.3], 20, 26], ["the cap of the dome", [0.4, 0.3], 24, 30]],
   },
+  generali: {
+    outline: [[43.5, -18.2], [54.2, 9.1], [43.2, 16.1], [38.4, 16], [0, 10.4], [0, 0]],
+    along: [-1, 55.5], out: [-19.5, 17.5], up: [-2, 29], triangles: { low: 3100, high: 8000 }, top: [21.5, 26], openings: 60,
+    heights: [["the roof behind the lion", [16, 2], 18, 22.5], ["the higher wing at the back", [47, 0], 20, 27], ["the lion", [1.7, 5.2], 20.9, 23]],
+  },
   notreDame: {
     outline: [[1.8, 89.6], [-0.9, 89.7], [-1.1, 58.9], [-7.5, 58.6], [-7.4, 40], [-5.3, 40.1], [-5.1, 32.9], [-0.5, 33], [0, 0], [9, 0.2], [8.8, 5.2], [46.5, 5.2], [46.9, 16], [13, 16.6], [11.9, 41.8], [16.9, 41.5], [16.7, 39.9], [17.7, 38.7], [19.6, 38.8], [20.6, 40.1], [20.4, 42.3], [18.3, 42.5], [18.2, 52.5], [19.6, 52.3], [21.1, 53.1], [21.3, 54.6], [20.9, 55.6], [19.7, 56.1], [17.9, 56], [16.9, 54.2], [14.3, 54.4], [14.6, 79.2], [45.3, 80], [45.5, 83.4], [50.5, 83.7], [50.5, 92.1], [49.2, 92.1], [49.2, 92.9], [1.8, 92.6]],
     along: [-8.5, 52], out: [-1, 94], up: [-7, 29], triangles: { low: 5900, high: 14000 }, top: [24, 28], openings: 150,
@@ -73,8 +78,8 @@ describe.each(CENTRE_NAMES)("the city centre: %s", (name) => {
     expect(Math.abs(Math.max(...Array.from({ length: ring.length / 2 }, (_, i) => groundAt(city.terrain, ring[i * 2], ring[i * 2 + 1]))) - site.placing.y)).toBeLessThan(2.5);
   });
 
-  // This one opens to the plaza. The low openings of the others are windows.
-  it.runIf(name === "cityHall")("has doors that reach the ground, on the low side of a slope too", () => {
+  // These two open to the street all around. The low openings of the others are windows.
+  it.runIf(name === "generali" || name === "cityHall")("has doors that reach the ground, on the low side of a slope too", () => {
     const wrong: string[] = [];
     for (const shape of site.build("low")) {
       if (shape.kind !== "wall") continue;

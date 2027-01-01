@@ -142,8 +142,8 @@ describe("the shapes", () => {
 
   it("stays small enough for a phone", () => {
     // All of them together. No picture holds more than two or three.
-    expect(trianglesOf(phone)).toBeLessThan(146_000);
-    expect(trianglesOf(layer)).toBeLessThan(246_000);
+    expect(trianglesOf(phone)).toBeLessThan(149_000);
+    expect(trianglesOf(layer)).toBeLessThan(252_000);
     expect(meshes(phone).length).toBeLessThan(85);
   });
 });

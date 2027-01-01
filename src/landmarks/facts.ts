@@ -169,6 +169,16 @@ export const LANDMARKS: Record<LandmarkName, LandmarkFacts> = {
     ],
     estimated: "קו המתאר העגול ממופה. חלוקת הגובה, החלונות והצלב הם הערכה לפי תצלומים. כיוון הדלתות ומספרן, מספר הגמלונים וצבע הגגות הנמוכים לא אומתו.",
   },
+  generali: {
+    title: "בניין ג׳נרלי",
+    facts: [
+      { label: "הושלם", value: "1935", source: WIKI },
+      { label: "אדריכל", value: "מרצ׳לו פיאצ׳נטיני", source: WIKI },
+      { label: "קומות", value: "5, ובאגף המזרחי 6", source: WIKI },
+      { label: "על הגג", value: "האריה של מרקוס הקדוש", source: WIKI },
+    ],
+    estimated: "קו המתאר ממופה. הגבהים, האריה, החלונות והמקום שבו מתחיל האגף הגבוה הם הערכה לפי תצלומים. הצד האחורי לא אומת.",
+  },
   notreDame: {
     title: "מרכז נוטרדאם",
     facts: [

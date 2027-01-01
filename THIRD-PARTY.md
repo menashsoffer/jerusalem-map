@@ -77,6 +77,9 @@ Reference only. Nothing of them is in the page.
 | [Notre Dame Center, 2015](https://commons.wikimedia.org/wiki/File:Jerusalem_NotreDamCenter_9175.jpg) | Ludvig14 | CC BY-SA 4.0 |
 | [Notre Dame of Jerusalem Center](https://commons.wikimedia.org/wiki/File:Notre_Dame_of_Jerusalem_Center.jpg) | Anton 17 | CC BY-SA 3.0 |
 | [Notre Dame de France](https://commons.wikimedia.org/wiki/File:Jerusalem_Notre_Dame_de_France.jpg) | Djampa | CC BY-SA 4.0 |
+| [Generali building in Jerusalem](https://commons.wikimedia.org/wiki/File:Generali_building_in_Jerusalem.jpg) | Avi1111 dr. avishai teicher | CC BY-SA 4.0 |
+| [Generali Building, Jaffa Street](https://commons.wikimedia.org/wiki/File:Generali_Building_Jaffa_Street_Jerusalem.jpg) | Rimonah Traub | CC BY-SA 3.0 |
+| [Winged lion, Generali Building](https://commons.wikimedia.org/wiki/File:Winged_Lion-_Generali_Building,_Jerusalem_(4404425560).jpg) | zeevveez | CC BY 2.0 |
 | [Kikar Safra, City hall 01](https://commons.wikimedia.org/wiki/File:Jerusalem,_Kikar_Safra,_City_hall_01.jpg) | Daniel Baránek | CC BY-SA 3.0 |
 | [City Hall Jerusalem](https://commons.wikimedia.org/wiki/File:City_Hall_Jerusalem_IMG_9805.jpg) | ושמחת בחגך | CC BY-SA 4.0 |
 | [Safra Square, City Hall](https://commons.wikimedia.org/wiki/File:117876_safra_square_jerusalem_city_hall_jerusalem_PikiWiki_Israel.jpg) | Baruch Niv | CC BY 2.5 |
