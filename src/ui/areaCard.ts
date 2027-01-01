@@ -16,7 +16,8 @@ const MISSING = "הלמ״ס לא פרסמה";
 /** Numbers only, so that a range or a percent sign does not turn around inside Hebrew. */
 const figure = (text: string): HTMLElement => el("bdi", { dir: "ltr" }, text);
 const percent = (value: number): string => `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
-const credits = (set: AreaSet): HTMLElement[] => set.credits.map(({ text, url }) => el("a", { href: url, target: "_blank", rel: "noopener" }, text));
+const credits = (set: AreaSet): HTMLElement[] => set.credits.flatMap(({ text, url, licenceUrl }) => [
+  el("a", { href: url, target: "_blank", rel: "noopener" }, text), ...(licenceUrl ? [el("a", { href: licenceUrl, target: "_blank", rel: "noopener" }, "רישיון השימוש של הלמ״ס")] : [])]);
 
 function legend(layer: AreaLayer): HTMLElement {
   const edges = STEPS[layer], { title, steps } = AREA_LOOK[layer];
@@ -40,7 +41,7 @@ export function areaSwitch(chosen: AreaLayer | null, state: LayerState, set: Are
     chip.dataset.layer = layer;
     return chip;
   });
-  return el("div", { className: "real areas" }, ...chips, realLabel(chosen && AREA_LOOK[chosen].year),
+  return el("div", { className: "real areas" }, ...chips, realLabel(set && set.asOf),
     ...(set ? [legend(set.layer), el("p", {}, "לוחצים על אזור במפה."), ...credits(set)] : []));
 }
 
@@ -67,7 +68,7 @@ export function areaCard(area: Area, set: AreaSet, close: () => void): HTMLEleme
     isEmpty ? el("p", { className: "missing" }, `${MISSING} נתון על עולים באזור הזה.`) : el("div", { className: "area-facts" }, ...facts),
     set.layer === "immigrants" && !isEmpty ? el("p", {}, "מתוך היהודים והאחרים באזור.") : null,
     set.layer === "ages" && area.ages ? bars(area.ages) : null,
-    area.others.length > 0 ? el("p", {}, "המספר כולל גם אזורים סמוכים.") : null,
+    area.others.length > 0 && !isEmpty ? el("p", {}, "המספר כולל גם אזורים סמוכים.") : null,
     area.isNamedByStreets ? el("p", {}, "אין שם שכונה ברשימה, ולכן השם הוא שני רחובות.") : null,
     el("div", { className: "foot" }, ...credits(set)));
 }

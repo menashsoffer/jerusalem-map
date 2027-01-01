@@ -55,6 +55,18 @@ describe("painting and finding", () => {
     expect([areaAt(set, 50, 50)?.id, areaAt(set, 95, 50)?.id, areaAt(set, 350, 50)?.id, areaAt(set, 250, 50)]).toEqual(["1", "1", "2", null]);
   });
 
+  it("has no border where the map was cut in two, and keeps all the others", () => {
+    const twice = (id: string, rings: number[][]) => ({ id, name: id, childrenPct: 20, rings });
+    const west = { ...file, areas: [twice("a", [box(0, 0)]), twice("b", [box(0, 1000)])] };
+    const east = { ...file, areas: [twice("a", [[1000, 400, 2000, 400, 2000, 1500, 1000, 1500]])] };
+    const [a, b] = readAreas("ages", [west, east]).areas, on = (lines: readonly (readonly number[])[]): number[][] => lines.flatMap((line) => line.flatMap((_, i) => (i % 2 === 0 && i + 3 < line.length && line[i] === 100 && line[i + 2] === 100 ? [[line[i + 1], line[i + 3]].sort((p, q) => p - q)] : [])));
+    expect(on(a.borders)).toEqual([[0, 40], [100, 150]]);
+    expect(on(b.borders)).toEqual([[100, 200]]);
+    const length = (lines: readonly (readonly number[])[]): number => lines.reduce((sum, line) => sum + line.reduce((way, _, i) => (i % 2 === 0 && i >= 2 ? way + Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]) : way), 0), 0);
+    expect(length(a.borders)).toBeCloseTo(400 - 60 + 420 - 60, 5);
+    expect(length(b.borders)).toBeCloseTo(400, 5);
+  });
+
   it("fills every part by itself and draws the borders last", () => {
     const log: unknown[] = [];
     const pen: Painter = { fillStyle: "", strokeStyle: "", lineWidth: 0, beginPath: () => undefined, moveTo: () => undefined, lineTo: () => undefined, closePath: () => undefined, fill() { log.push(this.fillStyle); }, stroke() { log.push("line"); } };
@@ -84,7 +96,10 @@ describe("the switches of the areas", () => {
     expect([layer.layer, layer.set]).toEqual([null, null]);
     layer.press("ages");
     expect(layer.set?.layer).toBe("ages");
-    expect([seen, downloads()]).toEqual([["ages loading", "ages on", "none off", "ages on"], 1]);
+    layer.press("immigrants");
+    // The old one stays on the ground until the new one is here.
+    expect([layer.state, layer.set?.layer]).toEqual(["loading", "ages"]);
+    expect([seen, downloads()]).toEqual([["ages loading", "ages on", "none off", "ages on", "immigrants loading"], 2]);
   });
 
   it("shows the one that was pressed last, whichever arrives first", async () => {

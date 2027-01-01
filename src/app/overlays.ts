@@ -103,8 +103,8 @@ export function createOverlays(scene: Object3D, city: City): Overlays {
   };
 
   return {
-    selectArea: ({ rings }) => {
-      const lines = rings.map((ring) => Float32Array.from([...ring, ring[0], ring[1]]));
+    selectArea: ({ borders }) => {
+      const lines = borders.map((line) => Float32Array.from(line));
       put(slots.selected, [
         above(new Mesh(strip(city, lines, 9, 0.9), flatMaterial(SELECTED)), 11),
         // A faint copy shines through the buildings, so the whole border stays visible from above.

@@ -6,7 +6,7 @@ export interface Areas {
   /** The one that was pressed last, or null. */
   readonly layer: AreaLayer | null;
   readonly state: LayerState;
-  /** What to paint. Null while nothing is on. */
+  /** What to paint. While the other layer loads it is still the old one, so that the made-up heat does not flash between two real ones. */
   readonly set: AreaSet | null;
   readonly chosen: Area | null;
   /** On, off, the other one instead, or once more after a failure. Its files are downloaded on the first press. */
@@ -28,10 +28,11 @@ interface Tools {
 /** Real numbers by area, one layer at a time. */
 export function createAreaLayer({ load, onState, onChoice }: Tools): Areas {
   const sets = new Map<AreaLayer, AreaSet>(), loading = new Map<AreaLayer, Promise<void>>();
-  let layer: AreaLayer | null = null, state: LayerState = "off", chosen: Area | null = null;
+  let layer: AreaLayer | null = null, state: LayerState = "off", chosen: Area | null = null, shown: AreaSet | null = null;
   const change = (next: LayerState): void => {
     state = next;
     if (next === "off") layer = null;
+    if (next !== "loading") shown = next === "on" && layer !== null ? sets.get(layer) ?? null : null;
     chosen = null;
     onState();
   };
@@ -40,10 +41,10 @@ export function createAreaLayer({ load, onState, onChoice }: Tools): Areas {
     loading.set(wanted, now);
     return now;
   };
-  const areas: Areas = {
+  return {
     get layer() { return layer; },
     get state() { return state; },
-    get set() { return layer !== null && state === "on" ? sets.get(layer) ?? null : null; },
+    get set() { return shown; },
     get chosen() { return chosen; },
     press: (wanted) => {
       if (layer === wanted && state !== "failed") return change("off");
@@ -55,14 +56,13 @@ export function createAreaLayer({ load, onState, onChoice }: Tools): Areas {
     },
     off: () => { if (layer !== null) change("off"); },
     choose: (x, z) => {
-      const hit = areas.set && areaAt(areas.set, x, z);
+      const hit = shown && areaAt(shown, x, z);
       if (!hit) return false;
       chosen = hit;
       onChoice();
       return true;
     },
-    card: () => (chosen && areas.set ? areaCard(chosen, areas.set, () => { chosen = null; onChoice(); }) : null),
+    card: () => (chosen && shown ? areaCard(chosen, shown, () => { chosen = null; onChoice(); }) : null),
     close: () => { chosen = null; },
   };
-  return areas;
 }
