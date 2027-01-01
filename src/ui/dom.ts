@@ -43,6 +43,8 @@ const PATHS = {
   play: "M8 5l11 7-11 7z",
   plus: "M12 5v14M5 12h14",
   check: "M5 12.500l4.5 4.500L19 7.5",
+  // Drawn by Muse.
+  share: "M12 15V3M7 8l5-5 5 5M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7",
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
   // Drawn by Muse for the settings.
   gear: "M4.8 12a7.2 7.2 0 1 0 14.4 0 7.2 7.2 0 1 0-14.4 0M8.8 12a3.2 3.2 0 1 0 6.4 0 3.2 3.2 0 1 0-6.4 0M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1",

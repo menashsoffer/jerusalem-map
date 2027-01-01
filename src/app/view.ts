@@ -17,14 +17,16 @@ export interface View {
   /** `isSeen`: comes from a side on which no house stands in the way. `axis`: looks along this line at a fixed tilt, from the end that needs the smaller turn. */
   flyTo(x: number, z: number, distance?: number, isSeen?: boolean, axis?: { x: number; z: number }): void;
   overview(): void;
+  /** Goes to a view that somebody sent. `yaw` and `tilt` in radians: clockwise from north, and how steeply the eye looks down. */
+  see(x: number, z: number, distance: number, yaw: number, tilt: number): void;
   /** Goes down to eye level and walks from there. */
   toStreet(view: StreetView): void;
   /** Rises from the street to the map above it. */
   leaveStreet(): void;
   isWalking(): boolean;
   focus(): { x: number; z: number };
-  /** Where the eye stands while walking, or looks at from above, and its heading in degrees clockwise from north. */
-  gaze(): { x: number; z: number; heading: number; distance: number; isWalking: boolean };
+  /** Where the eye stands while walking, or looks at from above, and its heading in degrees clockwise from north. `tilt`: how steeply it looks down, in radians. */
+  gaze(): { x: number; z: number; heading: number; tilt: number; distance: number; isWalking: boolean };
   /** Starts or stops cars and people. They only move while the eye is near enough to see them. */
   setMotion(isMoving: boolean): void;
   onFrame(callback: () => void): void;
@@ -199,7 +201,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     focus: () => ({ x: controls.target.x, z: controls.target.z }),
     gaze: () => {
       const { x, z } = isInStreet ? camera.position : controls.target, toward = camera.getWorldDirection(new Vector3());
-      return { x, z, heading: MathUtils.radToDeg(Math.atan2(toward.x, -toward.z)), distance: camera.position.distanceTo(controls.target), isWalking: isInStreet };
+      return { x, z, heading: MathUtils.radToDeg(Math.atan2(toward.x, -toward.z)), tilt: Math.asin(MathUtils.clamp(-toward.y, -1, 1)), distance: camera.position.distanceTo(controls.target), isWalking: isInStreet };
     },
     setMotion: (next) => { isMoving = next; refresh(); },
     toStreet: ({ eye, target }) => {
@@ -233,6 +235,10 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
       direction.y = MathUtils.clamp(direction.y, 0.5, 0.75);
       if (isSeen) direction.applyAxisAngle(UP, TURNS.find((turn) => isClear(x, z, distance, direction.clone().applyAxisAngle(UP, turn))) ?? 0);
       moveTo(x, z, distance, direction);
+    },
+    see: (x, z, distance, yaw, tilt) => {
+      const place = keepInside(land.grounds, x, z, EDGE_M), down = MathUtils.clamp(tilt, 0.05, 1.5);
+      moveTo(place.x, place.z, MathUtils.clamp(distance, controls.minDistance, controls.maxDistance), new Vector3(-Math.sin(yaw) * Math.cos(down), Math.sin(down), Math.cos(yaw) * Math.cos(down)));
     },
     overview: () => moveTo(-60, 60, 1050, overviewDirection.clone()),
     onFrame: (callback) => frameCallbacks.push(callback),
