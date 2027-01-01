@@ -23,7 +23,11 @@ const FOLLOW_S = 0.3, TURN_S = 0.45, LEVEL_S = 0.5;
 const FASTEST_TURN = 1.25;
 const PATIENCE_S = 3;
 /** No bus drives this fast, in m/s. A step beyond it, with some room for a small correction, is a leap. */
-const FASTEST = 45, LEAP_M = 5;
+const FASTEST = 45, LEAP_M = 5, LEAP_MAX_M = 30;
+/** Looks at a place this far in front of the middle of the vehicle. */
+const AHEAD_M = 6;
+/** A vehicle that turned back drives under the eye. This near to it, the eye goes round to its new back. */
+const TURNED_BACK_M = 9;
 /** A vehicle that has not moved this far has not moved. */
 const MOVE_M = 0.3;
 const wrap = (by: number): number => Math.atan2(Math.sin(by), Math.cos(by));
@@ -32,7 +36,7 @@ export function createRide(start: Moving, groundAt: (x: number, z: number) => nu
   /** The road that the vehicle has just driven, the newest place last. */
   let trail: Moving[] = [], missing = 0;
   const eye: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: PITCH };
-  const goalBehind = (vehicle: Moving): { x: number; y: number; z: number } => {
+  const goalBehind = (vehicle: Moving): { x: number; y: number; z: number; isDriven: boolean } => {
     let left = BEHIND_M, { x, z } = vehicle;
     for (let i = trail.length - 1; i >= 0 && left > 0; i--) {
       const before = trail[i], length = Math.hypot(before.x - x, before.z - z);
@@ -42,6 +46,7 @@ export function createRide(start: Moving, groundAt: (x: number, z: number) => nu
       z += (before.z - z) * share;
       left -= length * share;
     }
+    const isDriven = left <= 0;
     // Not driven far enough yet: straight back from there, up to the first house.
     const from = trail[0] ?? vehicle, level = vehicle.y + ABOVE_M - OVER_ROOF_M;
     for (; left > 0; left -= 1) {
@@ -49,12 +54,13 @@ export function createRide(start: Moving, groundAt: (x: number, z: number) => nu
       if (BEHIND_M - left >= NEAREST_M && (roofAt(nextX, nextZ) ?? -Infinity) > level) break;
       [x, z] = [nextX, nextZ];
     }
-    return { x, y: Math.max(groundAt(x, z) + ABOVE_M, (roofAt(x, z) ?? -Infinity) + OVER_ROOF_M), z };
+    return { x, y: Math.max(groundAt(x, z) + ABOVE_M, (roofAt(x, z) ?? -Infinity) + OVER_ROOF_M), z, isDriven };
   };
   const begin = (vehicle: Moving): void => {
     trail = [{ ...vehicle }];
     missing = 0;
-    Object.assign(eye, goalBehind(vehicle), { yaw: vehicle.turn });
+    const { x, y, z } = goalBehind(vehicle);
+    Object.assign(eye, { x, y, z, yaw: vehicle.turn });
   };
   begin(start);
   return {
@@ -65,12 +71,13 @@ export function createRide(start: Moving, groundAt: (x: number, z: number) => nu
         return missing > PATIENCE_S ? "over" : "on";
       }
       const last = trail[trail.length - 1], moved = Math.hypot(vehicle.x - last.x, vehicle.z - last.z);
-      if (moved > FASTEST * (seconds + missing) + LEAP_M) {
+      const goal = goalBehind(vehicle), isBack = goal.isDriven && Math.hypot(vehicle.x - goal.x, vehicle.z - goal.z) < TURNED_BACK_M;
+      if (isBack || moved > Math.min(LEAP_MAX_M, FASTEST * (seconds + missing) + LEAP_M)) {
         begin(vehicle);
         return "leap";
       }
       missing = 0;
-      const goal = goalBehind(vehicle), near = 1 - Math.exp(-seconds / FOLLOW_S);
+      const near = 1 - Math.exp(-seconds / FOLLOW_S);
       if (moved > MOVE_M) {
         trail.push({ ...vehicle });
         // Of the road farther back than the eye one place is enough.
@@ -81,8 +88,9 @@ export function createRide(start: Moving, groundAt: (x: number, z: number) => nu
       eye.x += (goal.x - eye.x) * near;
       eye.z += (goal.z - eye.z) * near;
       eye.y += (goal.y - eye.y) * (1 - Math.exp(-seconds / LEVEL_S));
-      const most = FASTEST_TURN * seconds;
-      eye.yaw = wrap(eye.yaw + Math.max(-most, Math.min(most, wrap(vehicle.turn - eye.yaw) * (1 - Math.exp(-seconds / TURN_S)))));
+      // Toward the bus and not along its street, or a slow bus would leave the picture after a corner.
+      const most = FASTEST_TURN * seconds, toward = Math.atan2(vehicle.z + Math.sin(vehicle.turn) * AHEAD_M - eye.z, vehicle.x + Math.cos(vehicle.turn) * AHEAD_M - eye.x);
+      eye.yaw = wrap(eye.yaw + Math.max(-most, Math.min(most, wrap(toward - eye.yaw) * (1 - Math.exp(-seconds / TURN_S)))));
       return "on";
     },
   };

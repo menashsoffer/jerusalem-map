@@ -71,6 +71,20 @@ describe("the ride behind a bus", () => {
     for (let i = 0; i < 200; i++) state = ride.step(null, 1 / 60);
     expect(state).toBe("over");
   });
+  it("keeps a slow bus in the picture after a corner", () => {
+    const ride = createRide(busAt(20), ground, roofAt);
+    for (let i = 1; i <= 60 * 120; i++) {
+      const bus = busAt(20 + i / 600);
+      expect(ride.step(bus, 1 / 60)).toBe("on");
+      expect(turnOf(Math.atan2(bus.z - ride.eye.z, bus.x - ride.eye.x) - ride.eye.yaw)).toBeLessThan(15 * DEGREE);
+    }
+  });
+  it("goes round to the back of a bus that turned back", () => {
+    const { ride } = go(60, 10), states = new Set<string>();
+    for (let i = 1; i <= 600; i++) states.add(ride.step({ x: 100 - i / 12, y: ground(100 - i / 12), z: 2, turn: Math.PI }, 1 / 60));
+    expect([...states]).toEqual(["on", "leap"]);
+    expect(behind({ x: 50, y: 0, z: 2, turn: Math.PI }, ride.eye)).toBeGreaterThan(12);
+  });
   it.each([150, -150, 12, -12])("says so when a new report moves the bus by %i m, and waits behind it there", (by) => {
     const { ride } = go(60, 15), bus = { ...busAt(15), x: 150 + by, y: ground(150 + by) };
     expect(ride.step(bus, 1 / 60)).toBe("leap");

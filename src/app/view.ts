@@ -269,19 +269,23 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     back.y = 0.62;
     moveTo(x, z, 260, back);
   };
+  /** The eye hangs between the houses where a ride ended. The next flight rises over them first. */
+  let isLow = false;
   const endRide = (): void => {
     if (!riding) return;
     // On the way to the bus, or at the edge of the map, the place that the eye looks at is none that a hand could turn the map around.
     if (!controls.enabled) { leaveRide(); return; }
     const { onEnd } = riding;
     riding = null;
+    isLow = true;
     settle();
     onEnd();
     refresh();
   };
   const moveTo = (x: number, z: number, distance: number, direction: Vector3): void => {
     // On from a planned way too: its target hangs in the air, and only another planned way leads down from there.
-    const isPlanned = isInStreet || riding !== null || flight?.arc !== undefined;
+    const isPlanned = isInStreet || isLow || riding !== null || flight?.arc !== undefined;
+    isLow = false;
     const ended = riding;
     riding = null;
     setInStreet(false);
@@ -295,7 +299,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   };
 
   controls.addEventListener("change", refresh);
-  controls.addEventListener("start", () => { flight = null; endRide(); });
+  controls.addEventListener("start", () => { flight = null; endRide(); isLow = false; });
   new ResizeObserver(() => { needsResize = true; refresh(); }).observe(stage);
   resize();
 
