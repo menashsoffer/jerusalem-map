@@ -9,6 +9,7 @@ import { createBuildings, type BuildingLayer, type Rgb } from "./buildings";
 import { createRoofDetails } from "./details";
 import { planGroundFloor, shopLights, type GroundFloor } from "./groundFloor";
 import { paintGround } from "./groundPaint";
+import type { InView } from "./inView";
 import { createLightRail, createPlatformFinder } from "./lightRail";
 import { newContext } from "./paintKit";
 import { createPavementLife } from "./pavementLife";
@@ -67,8 +68,8 @@ export interface District {
   /** Builds what is switched on and missing, in pieces like `rise`. It asks again before every piece, so a switch that changes meanwhile counts. Gives back what could not be built. */
   fit(extras: () => Extras): Generator<void, readonly ExtraId[]>;
   setNight(amount: number): void;
-  /** Chooses what is drawn of the small things. */
-  look(eye: Vector3, looking: Vector3, reachShare: number): void;
+  /** Chooses what is drawn of the small things. `seen`: only those in the picture. */
+  look(eye: Vector3, looking: Vector3, reachShare: number, seen: InView | null): void;
   showWallThings(isShown: boolean): void;
   paint(colourOf: ((index: number) => Rgb) | null): void;
 }
@@ -284,10 +285,10 @@ export function createDistrict(city: City, first: number, kit: Kit, guests?: Gue
         [standing, groundFloor, domes, stage] = [null, null, null, "away"];
       }
     },
-    look: (eye, looking, reachShare) => {
+    look: (eye, looking, reachShare, seen) => {
       const reach = STREETS_M[quality] + STREETS_FOR_HEIGHT * Math.max(0, eye.y - groundAt(city.terrain, eye.x, eye.z));
       for (const { mesh, x, z, radius } of streets) mesh.visible = Math.hypot(x - eye.x, z - eye.z) - radius < reach;
-      for (const scatter of scatters) scatter.update(eye, looking, reachShare);
+      for (const scatter of scatters) scatter.update(eye, looking, reachShare, seen);
       standing?.landmarks.follow(eye);
     },
   };

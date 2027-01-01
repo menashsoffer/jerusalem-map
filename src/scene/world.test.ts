@@ -28,7 +28,7 @@ const read = (name: string): unknown => JSON.parse(files[`../../public/data/${na
 const areaOf = (folder: string): ReturnType<typeof parseCity> =>
   parseCity({ ...Object.fromEntries(["base", "buildings", "lines", "areas", "edges", "street"].map((name) => [name, read(folder + name)])), trees: read("trees") } as unknown as Parameters<typeof parseCity>[0]);
 
-const renderer = { shadowMap: {}, debug: {}, capabilities: { getMaxAnisotropy: () => 1 } } as unknown as WebGLRenderer;
+const renderer = { domElement: { height: 800 }, shadowMap: {}, debug: {}, capabilities: { getMaxAnisotropy: () => 1 } } as unknown as WebGLRenderer;
 const center = areaOf(""), oldCity = areaOf("old-city/");
 let world: World;
 

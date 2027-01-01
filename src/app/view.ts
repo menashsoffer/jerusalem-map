@@ -5,6 +5,7 @@ import type { Terrain } from "../data/cityData";
 import { groundAt } from "../scene/terrain";
 import type { World } from "../scene/world";
 import type { WalkPad } from "../ui/walkPad";
+import { createPace } from "./pace";
 import type { StreetView } from "./streetView";
 import { createWalk } from "./walk";
 
@@ -37,14 +38,16 @@ const EYE_LEVEL_M = 1.9;
 const BODY_M = 0.55;
 /** From here up the city is seen as a whole and traffic stands still. */
 const LIVE_BELOW_M = 750;
-const PHONE_FRAME_MS = 32;
+const isPhone = matchMedia("(max-width: 820px), (pointer: coarse)").matches;
+/** Two pictures of a 72 Hz screen still fit in. */
+const PHONE_FRAME_MS = 27;
 const TAP_SLOP_PX = 8;
-const SLOW_FRAME_MS = 48;
+/** About 30 pictures a second. Below 25 the map gives up sharpness and far details. */
+const STEADY_FRAME_MS = isPhone ? 36 : 34;
 /** Match the layout in styles.css. */
 const PHONE_WIDTH_PX = 820;
 const PANEL_WIDTH_PX = 386;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const isPhone = matchMedia("(max-width: 820px), (pointer: coarse)").matches;
 
 const ease = (share: number): number => (share < 0.5 ? 4 * share ** 3 : 1 - (-2 * share + 2) ** 3 / 2);
 
@@ -65,7 +68,8 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
 
   const frameCallbacks: (() => void)[] = [];
   let isMoving = false, pending = false, needsResize = false, lastDraw = 0, flight: { from: Vector3; to: Vector3; eyeFrom: Vector3; eyeTo: Vector3; start: number; arrive?: () => void } | null = null;
-  let pixelRatio = Math.min(devicePixelRatio, 2), slowFrames = 0, lastFrame = 0;
+  let lastFrame = 0, isSteady = false;
+  const sharpest = Math.min(devicePixelRatio, 2), pace = createPace(STEADY_FRAME_MS, Math.min(1, 1 / sharpest));
 
   const keepInCity = (): void => {
     const { target } = controls;
@@ -93,7 +97,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   const isLive = (): boolean => isMoving && camera.position.distanceTo(controls.target) < LIVE_BELOW_M;
   const draw = (now: number): void => {
     pending = false;
-    if (isPhone && now - lastDraw < PHONE_FRAME_MS - 4 && !flight) { refresh(); return; }
+    if (isPhone && now - lastDraw < PHONE_FRAME_MS && !flight) { refresh(); return; }
     const passed = Math.min(0.1, (now - lastDraw) / 1000), seconds = isLive() ? passed : 0;
     lastDraw = now;
     // Resizing clears the picture, so it happens right before drawing.
@@ -122,16 +126,15 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
     renderer.render(scene, camera);
     frameCallbacks.forEach((callback) => callback());
 
-    // On a slow device, first trade sharpness and then distant details for smooth movement.
-    const took = now - lastFrame;
-    // Frames that build a new area are slow on any device.
-    slowFrames = isBuilding ? 0 : took > SLOW_FRAME_MS && took < 400 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-    if (slowFrames > 14) {
-      slowFrames = 0;
-      if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.5); needsResize = true; } else world.simplify();
+    if (isLive() || isBuilding) refresh();
+    // A picture that nobody asked for while the one before was drawn says nothing about the speed of the device.
+    if (isSteady && pace.frame(now - lastFrame, now, isBuilding)) {
+      needsResize = true;
+      world.setDetail(pace.detail);
+      refresh();
     }
     lastFrame = now;
-    if (isLive() || isBuilding) refresh();
+    isSteady = pending;
   };
   const refresh = (): void => {
     if (pending) return;
@@ -140,7 +143,7 @@ export function createView(world: World, land: Land, roofAt: (x: number, z: numb
   };
   const resize = (): void => {
     needsResize = false;
-    renderer.setPixelRatio(pixelRatio);
+    renderer.setPixelRatio(sharpest * pace.scale);
     renderer.setSize(stage.clientWidth, stage.clientHeight, false);
     const width = stage.clientWidth, height = Math.max(stage.clientHeight, 1);
     camera.aspect = width / height;
